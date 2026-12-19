@@ -527,11 +527,39 @@ namespace DinaoCoop
                             _winSkip = (bool)m["a"]; _winSkipUntil = Now + 30f;
                             Log("host left the win screen");
                             break;
+                        case "hostmenu":
+                            if (!Features.On("hostmenu")) break;
+                            _hostMenuUntil = Now + 60f;
+                            Plugin.Write("host went to its main menu");
+                            break;
                     }
                 }
                 catch (Exception ex) { Log("incoming: " + (ex.InnerException ?? ex).Message); }
             }
             StartPump();
+            FollowHostToMenu();
         }
+
+        // 0.4.5 B6: the guest leaves its game for its main menu like the game's own "quit to menu" (pause menu,
+        // MainMenu.QuitToMenu: game singleton gone, menu scene loaded). The connection stays; the host's next start
+        // brings the guest along (it sent "left" when its world went down). Not while a save of the host loads.
+        private static float _hostMenuUntil;
+        private static void FollowHostToMenu()
+        {
+            if (_hostMenuUntil <= 0f) return;
+            if (Now > _hostMenuUntil) { _hostMenuUntil = 0f; Plugin.Write("host menu: guest never left its game (expired)"); return; }
+            var scene = SceneManager.GetActiveScene().name;
+            if (scene == "MainMenu") { _hostMenuUntil = 0f; _hostMenuRetry = 0f; CoopMenu.Notice(Txt.HostWentToMenu.S, 8f); Plugin.Write("host menu: guest is in its main menu"); return; }
+            if (scene != "GameWorld" || UI.LoadingProgressBar.inProgress || Join.Pending != null) return;
+            var mm = Resources.FindObjectsOfTypeAll<UI.MainMenuScripts.MainMenu>().FirstOrDefault(m => m != null && m.gameObject.scene.IsValid());
+            if (mm == null || Now < _hostMenuRetry) return; // the in-game menu object appears with the world
+            _hostMenuRetry = Now + 5f; // the scene change takes a few frames; try again only if it never started
+            _fromHost = true;
+            try { mm.QuitToMenu(); Plugin.Write("host menu: guest follows into its main menu"); }
+            catch (Exception ex) { Plugin.Write("host menu: quit failed: " + (ex.InnerException ?? ex).Message); }
+            finally { _fromHost = false; }
+            CoopMenu.Notice(Txt.HostWentToMenu.S, 8f);
+        }
+        private static float _hostMenuRetry;
     }
 }

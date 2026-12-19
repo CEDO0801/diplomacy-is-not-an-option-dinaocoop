@@ -1108,7 +1108,19 @@ namespace DinaoCoop
                 { cached = true; if (!Ecs.Has(em, p, disable)) Ecs.Add(em, p, disable); }
             if (cached && Features.On("uncache")) _hide.Add((e, UnityEngine.Time.frameCount + 4));
             else Ecs.SetEnabled(em, e, false); // also hides the model parts (LinkedEntityGroup)
+            // 0.4.5 B4 (owner playtest 0.4.3): dust, scaffold and pillars of a building the host replaced (town hall
+            // upgrade) stayed on the guest. The game clears them (DelayedDestroy, ConstructionHelpersTrackSystem) only once
+            // their parent has no LocalTransform or no ConstructionWorkCollector; the retired guest building kept both
+            // (the host destroyed its copy before the last construction update). Without the collector the game clears
+            // them itself, with its own fade.
+            if (Features.On("helperclean") && Ecs.Has<ConstructionWorkCollector>(em, e))
+            {
+                Ecs.Remove<ConstructionWorkCollector>(em, e);
+                if (_helperCleans++ < 10) Plugin.Write($"guest mirror: construction work removed from retired {e.Index}:{e.Version} (helpers cleared by the game)");
+            }
         }
+
+        private int _helperCleans;
 
         private readonly List<(Entity, int)> _hide = new List<(Entity, int)>();
 

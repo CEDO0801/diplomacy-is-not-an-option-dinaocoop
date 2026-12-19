@@ -318,6 +318,29 @@ namespace DinaoCoop
                 Plugin.Write("host loads another save: guest told, its new save follows after loading");
             }
             _wasLoading = loading;
+            WatchHostMenu(loading);
+        }
+
+        // 0.4.5 B6 (owner playtest 0.4.3): the host went to the main menu, the guest got the same "hostloading" as for a
+        // save load and waited in its frozen game until the host's next start. The host now says "hostmenu" once it
+        // stands in its menu (after a game, no loading screen for 1 s); the guest leaves its game for its menu.
+        private string _hostScene;
+        private bool _fromGame;
+        private float _menuSince = -1f;
+        private void WatchHostMenu(bool loading)
+        {
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            if (scene != _hostScene)
+            {
+                if (scene == "GameWorld") _fromGame = true;
+                _menuSince = scene == "MainMenu" ? UnityEngine.Time.realtimeSinceStartup : -1f;
+                _hostScene = scene;
+            }
+            if (!_fromGame || _menuSince < 0f || loading || UnityEngine.Time.realtimeSinceStartup - _menuSince < 1f) return;
+            _fromGame = false;
+            if (!Plugin.Net.Connected || !Features.On("hostmenu")) return;
+            Plugin.Net.Send(Replay.Line(new DinaoCoop.Json.JObject { ["t"] = "hostmenu" }));
+            Plugin.Write("host is in its main menu: guest told");
         }
 
         private void OnApplicationQuit() => Plugin.Net?.Close();
