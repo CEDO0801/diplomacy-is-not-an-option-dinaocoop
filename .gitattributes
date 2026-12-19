@@ -1,0 +1,2 @@
+# keep every file byte for byte (sources have mixed line endings; the tagged tree must equal the build input)
+* -text

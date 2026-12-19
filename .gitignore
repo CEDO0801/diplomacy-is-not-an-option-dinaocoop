@@ -1,0 +1,45 @@
+# build output
+bin/
+obj/
+Build/
+out/
+*.dll
+*.pdb
+# private build copies made by unity67/buildcheck.ps1
+_check/
+# editors, local settings, game path (see Directory.Build.props.user.example)
+.vs/
+.idea/
+.vscode/
+.env
+*.user
+local/
+# mod loader, interop, dumps, saves, logs, release packages, bot run output
+BepInEx/
+MelonLoader/
+interop/
+unity-libs/
+dump/
+dump-*/
+Il2CppDumper*/
+decompiled/
+DummyDll/
+saves/
+*.dsd
+*.log
+*.out
+logs/
+runs/
+*.zip
+*.7z
+*.png
+*.mp4
+__pycache__/
+*.pyc
+# local backups and experiments
+*.bak
+*.bak-*
+*.try-*
+*.pre-*
+*.orig
+_proposal-*

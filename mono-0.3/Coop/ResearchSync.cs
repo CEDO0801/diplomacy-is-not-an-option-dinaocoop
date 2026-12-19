@@ -1,0 +1,190 @@
+using System;
+using System.Collections;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
+using Newtonsoft.Json.Linq;
+using Unity.Collections;
+using Unity.Entities;
+
+namespace DinaoCoop
+{
+    /// <summary>
+    /// Research (playtest 2026-11-28 #4: a research the guest started only showed on the host). The research state is
+    /// not in components but in the managed ResearchContainerSingleton (native containers): current research id,
+    /// progress (0..1), speed, completed researches and buildings. The host sends it twice a second when it changed;
+    /// the guest copies id, progress and speed. A research the host completed is completed on the guest by its own
+    /// research job (current = that id, progress = 1), so unlocks and effects run there as in the single player game.
+    /// </summary>
+    internal static class ResearchSync
+    {
+        public static readonly ConcurrentQueue<JObject> Incoming = new ConcurrentQueue<JObject>();
+        private static Type _singletonType;
+        private static FieldInfo _container;
+        private static string _lastSent;
+        private static float _next;
+        private static int _logged;
+
+        private static object Container(EntityManager em)
+        {
+            if (_singletonType == null)
+            {
+                _singletonType = AccessTools.TypeByName("ResearchContainerSingleton");
+                _container = AccessTools.Field(_singletonType, "Container");
+            }
+            var q = em.CreateEntityQuery(ComponentType.ReadOnly(_singletonType));
+            if (q.CalculateEntityCount() != 1) return null;
+            var e = q.GetSingletonEntity();
+            var get = typeof(EntityManagerManagedComponentExtensions).GetMethods()
+                .First(m => m.Name == "GetComponentData" && m.IsGenericMethodDefinition).MakeGenericMethod(_singletonType);
+            var single = get.Invoke(null, new object[] { em, e });
+            return _container.GetValue(single); // a struct of native containers: the copy shares their memory
+        }
+
+        private static object Field(object c, string name) => c.GetType().GetField(name).GetValue(c);
+        private static object Value(object nativeRef) => nativeRef.GetType().GetProperty("Value").GetValue(nativeRef);
+        private static void SetValue(object nativeRef, object v) => nativeRef.GetType().GetProperty("Value").SetValue(nativeRef, v);
+
+        private static List<int> Items(object set)
+        {
+            var toArray = set.GetType().GetMethods().First(m => m.Name == "ToNativeArray" && m.GetParameters().Length == 1);
+            var arr = (NativeArray<int>)toArray.Invoke(set, new object[] { (AllocatorManager.AllocatorHandle)Allocator.Temp });
+            var list = arr.ToList();
+            arr.Dispose();
+            list.Sort();
+            return list;
+        }
+
+        public static void HostTick(EntityManager em)
+        {
+            if (UnityEngine.Time.realtimeSinceStartup < _next) return;
+            _next = UnityEngine.Time.realtimeSinceStartup + 0.5f;
+            em.CompleteAllJobs();
+            var c = Container(em);
+            if (c == null) return;
+            var msg = new JObject
+            {
+                ["t"] = "research",
+                ["cur"] = (int)Value(Field(c, "CurrentResearchId")),
+                ["prog"] = Math.Round((float)Value(Field(c, "ResearchProgress")), 3),
+                ["speed"] = Math.Round((float)Value(Field(c, "ResearchSpeed")), 4),
+                ["done"] = new JArray(Items(Field(c, "CompleteResearches"))),
+                ["bld"] = new JArray(Items(Field(c, "CompleteBuildings"))),
+            };
+            string line = Replay.Line(msg);
+            if (line == _lastSent) return;
+            _lastSent = line;
+            Plugin.Net.Send(line);
+        }
+
+        public static void Reset() { _lastSent = null; }
+
+        /// <summary>Guest, every frame. Returns true when it changed something (the research UI needs a refresh).</summary>
+        public static bool GuestTick(EntityManager em)
+        {
+            JObject latest = null;
+            while (Incoming.TryDequeue(out var m)) latest = m;
+            if (latest != null) _pending = latest;
+            if (_pending == null) return false;
+            em.CompleteAllJobs();
+            var c = Container(em);
+            if (c == null) return false;
+            var done = Items(Field(c, "CompleteResearches"));
+            // a research the host has completed and the guest not: let the guest's research job complete it now
+            foreach (var id in _pending["done"].Select(x => (int)x))
+                if (!done.Contains(id))
+                {
+                    SetValue(Field(c, "CurrentResearchId"), id);
+                    SetValue(Field(c, "ResearchProgress"), 1f);
+                    if (_logged++ < 20) Plugin.Write($"research {id} completed by the host: completing it here");
+                    return true; // one per frame, the job runs in between
+                }
+            var bld = Field(c, "CompleteBuildings");
+            var haveB = Items(bld);
+            var add = bld.GetType().GetMethod("Add");
+            foreach (var id in _pending["bld"].Select(x => (int)x)) if (!haveB.Contains(id)) add.Invoke(bld, new object[] { id });
+            SetValue(Field(c, "CurrentResearchId"), (int)_pending["cur"]);
+            SetValue(Field(c, "ResearchProgress"), (float)_pending["prog"]);
+            SetValue(Field(c, "ResearchSpeed"), (float)_pending["speed"]);
+            _pending = null;
+            return true;
+        }
+
+        private static JObject _pending;
+    }
+
+    /// <summary>
+    /// Playtest 0.3.7 #24: the research window pauses the game for both players, whoever opens it. The game pauses
+    /// in SessionTimeUpdateSystem.ProcessTimeTask (task ToggleWindow) when its own UIState says a window is open and
+    /// goes back to the last speed when none is. The guest reports its window; on the host that report counts as an
+    /// open research window in that check, and while any research window is open no speed key or button (the host's
+    /// or the guest's) runs the game on.
+    /// </summary>
+    internal static class ResearchWindowSync
+    {
+        public static bool GuestOpen;      // host: the guest's research window is open
+        public static bool ToggleNeeded;   // host: make a ToggleWindow time task in the init phase
+        private static bool _sent;
+        private static float _resend, _lastMsg;
+        private static int _blocked;
+
+        private static bool On => Features.On("rwin");
+        private static float Now => UnityEngine.Time.realtimeSinceStartup;
+        private static bool OwnOpen => Systems.GameStateSystems.GameState.UIState.researchWindowOpened;
+
+        /// <summary>Guest, every frame in a game: report the window on change and every 2 s.</summary>
+        public static void GuestTick()
+        {
+            if (!On || Plugin.Net == null || !Plugin.Net.Connected) return;
+            bool open = OwnOpen;
+            if (open == _sent && Now < _resend) return;
+            if (open != _sent) Plugin.Write($"research window {(open ? "opened" : "closed")}: telling the host");
+            _sent = open; _resend = Now + 2f;
+            Plugin.Net.Send(Replay.Line(new JObject { ["t"] = "rwin", ["o"] = open }));
+        }
+
+        /// <summary>Host: the guest's report (main thread).</summary>
+        public static void Received(JObject m)
+        {
+            _lastMsg = Now;
+            bool o = (bool)m["o"];
+            if (o == GuestOpen) return;
+            GuestOpen = o; ToggleNeeded = true;
+            Plugin.Write($"guest research window {(o ? "open: pausing" : "closed")}");
+        }
+
+        /// <summary>Host, init phase: a guest window that went silent (disconnect) counts as closed.</summary>
+        public static void HostTick()
+        {
+            if (GuestOpen && (Now - _lastMsg > 6f || Plugin.Net == null || !Plugin.Net.Connected))
+            {
+                GuestOpen = false; ToggleNeeded = true;
+                Plugin.Write("guest research window: no report, counted as closed");
+            }
+        }
+
+        [HarmonyPatch(typeof(Systems.SessionTimeUpdateSystem), "ProcessTimeTask")]
+        private static class TimeTaskPatch
+        {
+            private static bool Prefix(Utility.EnumsStorage.TimeScaleTaskType __1, out bool __state)
+            {
+                __state = false;
+                if (Plugin.Role != Role.Host || !On || !(GuestOpen || OwnOpen)) return true;
+                if ((byte)__1 >= 2) // a speed task (pause, speeds, increase, decrease, toggle pause)
+                {
+                    if (_blocked++ < 20) Plugin.Write($"time task {__1} ignored: a research window is open");
+                    return false;
+                }
+                if (GuestOpen && !OwnOpen) { Systems.GameStateSystems.GameState.UIState.researchWindowOpened = true; __state = true; }
+                return true;
+            }
+
+            private static void Postfix(bool __state)
+            {
+                if (__state) Systems.GameStateSystems.GameState.UIState.researchWindowOpened = false;
+            }
+        }
+    }
+}

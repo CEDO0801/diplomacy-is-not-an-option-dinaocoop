@@ -1,0 +1,6 @@
+<Project>
+  <!-- The game path is private to each machine. It lives in Directory.Build.props.user (ignored by git).
+       Copy Directory.Build.props.user.example to Directory.Build.props.user and set GameDir there. -->
+  <Import Project="$(MSBuildThisFileDirectory)Directory.Build.props.user"
+          Condition="Exists('$(MSBuildThisFileDirectory)Directory.Build.props.user')" />
+</Project>

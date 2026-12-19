@@ -1,0 +1,9 @@
+<Project>
+  <!-- Copy to Directory.Build.props.user (ignored by git) and set the path.
+       unity67: a copy of the game (Steam build 27491647) with BepInEx 6 IL2CPP installed and started once,
+       so that BepInEx\interop holds the generated interop assemblies.
+       mono-0.3: its project file sets GameDir itself, pass -p:GameDir="<game dir>" on the command line instead. -->
+  <PropertyGroup>
+    <GameDir>X:\path\to\Diplomacy is Not an Option</GameDir>
+  </PropertyGroup>
+</Project>

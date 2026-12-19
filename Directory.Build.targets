@@ -1,0 +1,7 @@
+<Project>
+  <!-- Stops the build with a clear message when the game path is missing or wrong. -->
+  <Target Name="DinaoCheckGameDir" BeforeTargets="ResolveAssemblyReferences;CoreCompile">
+    <Error Condition="'$(GameDir)' == '' Or !Exists('$(GameDir)\BepInEx\core')"
+           Text="GameDir is not set or has no BepInEx\core folder (GameDir = '$(GameDir)'). Copy Directory.Build.props.user.example to Directory.Build.props.user in the repo root and set GameDir to a copy of the game with BepInEx installed, or pass -p:GameDir=&quot;&lt;game dir&gt;&quot;." />
+  </Target>
+</Project>
