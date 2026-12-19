@@ -21,17 +21,20 @@ developers.
 ### Install
 
 1. Close the game. In Steam under Properties > Betas choose "None" and wait for the update.
-2. Download the release zip from the Releases page of this repository and unpack it outside the game folder.
-3. Double-click `Installieren.cmd`. The installer finds the game through Steam, checks the game version, moves
+2. Download `DinaoCoop-0.4.3-Unity6.7-public.zip` from the Releases page of this repository and unpack it outside
+   the game folder.
+3. Double-click `Install.cmd` (German: `Installieren.cmd`). It needs .NET Framework 4.7.2 or newer, which Windows 10
+   and 11 include. On the first run the bundled tool Cpp2IL reads the player's own game files once and the
+   installer generates the interop assemblies from them, offline, in one to three minutes. The installer finds the game through Steam, checks the game version, moves
    older mod files (BepInEx 5 of the 0.3.x mod, `winhttp.dll`, `doorstop_config.ini`) into the backup folder
-   `_vor-coop-0.4.0` inside the game folder and copies the mod. It does not touch save games.
+   `_vor-coop-0.4.0` inside the game folder (the name stays the same for all 0.4.x versions) and copies the mod. It does not touch save games.
    If it cannot find the game, run in the unpacked folder:
    `powershell -ExecutionPolicy Bypass -File install.ps1 -Game "<game dir>"`
 4. On an update the installer replaces the content of `BepInEx\plugins`. Save other BepInEx mods first.
 5. Start the game through Steam. The main menu shows "CO-OP" and the version number 0.4.3 on the right. The first
    start can take a while.
 
-The installer, the texts of the package and the co-op menu in the game are in German.
+The installer and the texts of the package are in German and English; the co-op menu in the game is in German.
 
 ### Uninstall
 
@@ -146,17 +149,15 @@ Bot-tested. The 0.4.3 package holds dev build z15k. `unity67/` is its source; a 
 afterwards, no code line. Bot runs on game build 27491647: all 43 challenge missions green on z15k. 0.4.3 has
 not been playtested by two human players yet.
 
-## Open before a public release
+## Public package
 
-- Release package: the package used for testing so far ships interop and engine assemblies that were generated
-  from the game's files. A public package must not contain them. Its installer has to generate them on the
-  player's PC from the player's own game files; that step is not built yet.
-- The public package needs a licence folder (LGPL-2.1 for BepInEx, LGPL-3.0 for Il2CppInterop, MIT for the mod,
-  the notices of the bundled libraries and of the .NET runtime) and a public readme.
-- The two `unity67` project files still carry a fallback `GameDir` of the machine they were written on. Remove
-  it.
-- The scripts that generate the interop assemblies are not in this repository, so `unity67/` cannot be built
-  from scratch by someone else yet.
+- The release zip contains no files of the game and nothing generated from them. The installer generates the
+  interop assemblies on the player's PC from the player's own game files, with Cpp2IL built from
+  SamboyCoding/Cpp2IL pull request #636 (commit 984832ed, support for Unity 6000.7; not an official Cpp2IL
+  release) and the tools in `unity67/public-package`.
+- The zip carries a `LICENSES` folder and `THIRD-PARTY-NOTICES.txt` for every bundled component.
+- `unity67/public-package` holds the installer, the player readmes, the licence texts, the sources of the interop
+  tools, the Cpp2IL build notes and the package builder.
 
 ## Licence
 

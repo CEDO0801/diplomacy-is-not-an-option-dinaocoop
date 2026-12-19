@@ -11,7 +11,6 @@
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS0618;CS0649;CS0169;CS0414;CS8500</NoWarn>
-    <GameDir Condition="'$(GameDir)' == ''">D:\coop-test\dinao-u67\A</GameDir>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="$(GameDir)\BepInEx\core\BepInEx.Core.dll" Private="false" />
