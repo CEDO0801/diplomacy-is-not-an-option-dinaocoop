@@ -1,17 +1,80 @@
 # DinaoCoop
 
-Two-player co-op mod for Diplomacy is Not an Option (Door 407). Private repository, not for publication.
+Two-player co-op mod for Diplomacy is Not an Option. Two players share one base: both build, command units and
+cast spells in the same game.
 
-## What it is
+This is an unofficial fan-made mod. It is not affiliated with, endorsed by or supported by Door 407 or the
+publisher of the game. Diplomacy is Not an Option and its content belong to their owners. Both players need
+their own copy of the game. Use the mod at your own risk and do not send bug reports for a modded game to the
+developers.
 
-- Own mod, built from zero. It is not based on another mod. No licence is granted; all rights stay with the owner.
-- Two players, host and guest. Both need the same mod version; the host refuses other versions.
+## For players
+
+### What you need
+
+- Windows and the Steam version of the game (app 1272320), full version, no beta branch.
+- **Game build 27491647 only.** The installer checks the game version and refuses any other build. After a game
+  update the mod stops fitting until a new package is made.
+- Both players need the same mod version (0.4.2 and 0.4.3 do not play together).
+- The Fog of War DLC is not needed. Sight in the DLC is not checked to the end.
+
+### Install
+
+1. Close the game. In Steam under Properties > Betas choose "None" and wait for the update.
+2. Download the release zip from the Releases page of this repository and unpack it outside the game folder.
+3. Double-click `Installieren.cmd`. The installer finds the game through Steam, checks the game version, moves
+   older mod files (BepInEx 5 of the 0.3.x mod, `winhttp.dll`, `doorstop_config.ini`) into the backup folder
+   `_vor-coop-0.4.0` inside the game folder and copies the mod. It does not touch save games.
+   If it cannot find the game, run in the unpacked folder:
+   `powershell -ExecutionPolicy Bypass -File install.ps1 -Game "<game dir>"`
+4. On an update the installer replaces the content of `BepInEx\plugins`. Save other BepInEx mods first.
+5. Start the game through Steam. The main menu shows "CO-OP" and the version number 0.4.3 on the right. The first
+   start can take a while.
+
+The installer, the texts of the package and the co-op menu in the game are in German.
+
+### Uninstall
+
+Close the game and double-click `Deinstallieren.cmd` in the unpacked folder. It removes the mod and puts back
+what was in the game folder before the first 0.4.x install. Uninstall before you switch to another game version.
+
+### Host and join
+
+- Host: "CO-OP" > "SPIEL HOSTEN" > "WEITER ZUM SPIEL", then start a new game or load a save. In endless mode
+  start the time.
+- Guest: "CO-OP", then "BEITRETEN" next to the host in the friends list. Or the host copies their code and sends
+  it; the guest chooses "EINFÜGEN" and "VERBINDEN". To follow a Steam invite, close the game on the guest's PC
+  first.
+- The connection runs over Steam.
+- Saving happens on the host. To continue later the host loads the save and the guest joins again.
+- Both players change speed and pause for both. When the guest opens the research window the game pauses for
+  both.
+- In cutscenes both can pause; speed and skip stay with the host. The host decides campaign choices.
+- Challenge missions are started by the host; the guest follows automatically.
+- In the first campaign mission a left click of the host on the victory screen starts the outro.
+
+### Known issues (0.4.3)
+
+- Sandbox: a farm with fields placed by the guest sometimes did not reach the host in the bot test (since 0.4.0,
+  not reproducible on demand). Placing the farm again works.
+- Not checked by two human players yet: Steam join with two PCs and two accounts, Steam overlay "Join game",
+  invite, find players, join code, invite during a running mission, long and empty friends lists. The bots use
+  two local copies of the game over TCP.
+- Not checked to the end: waves triggered by hand in the sandbox attack menu, sight in the DLC, the boss bar in
+  campaign missions 6a and 5b.
+- Challenge missions: the bot started every map together and compared the state of both sides; on part of the
+  maps it also checked time, saving, loading, defeat and victory. It did not play whole missions.
+- For a bug report keep `BepInEx\dinao_coop.log` and `BepInEx\LogOutput.log` of both players before the next
+  start of the game.
+
+## How it works
+
+- Own mod, built from zero, not based on another mod.
 - The host simulates the whole game. The guest is a puppet: its simulation systems are off, its units follow
   the host's snapshots, its other entities are written by a component mirror. The guest's clicks become
   commands that the host replays.
-- Network: Steam (join through the co-op menu, a join code or a Steam invite). Direct TCP is used by the bot tests
-  (`-coop host|guest`, `-coophost`, `-coopport`, `-coopnet steam`, `-coopsteam <id>`).
-- Saving happens on the host.
+- Network: Steam. Direct TCP is used by the bot tests (`-coop host|guest`, `-coophost`, `-coopport`,
+  `-coopnet steam`, `-coopsteam <id>`).
 
 ## Trees
 
@@ -25,19 +88,20 @@ state for the old game version and gets no further work.
 
 SHA-256 of `GameAssembly.dll` for build 27491647:
 `02aaec6114a546abed47db985644cd2a3dabfdd5df0a2a2dc98821a2eb1bc4c1`. The installer of the release package checks it.
-After a game update the interop assemblies and the package have to be made again.
 
 Contents:
 
 - `unity67/Coop/`: the mod, `DinaoCoop.dll`.
 - `unity67/Probe67/`: test driver plugin for the bots (TCP, JSON lines). Test copies only, never in a release.
-- `unity67/bot/`: bot tests for 0.4.x (Python), copied from the test kit folder `bot67-rel`.
+- `unity67/bot/`: bot tests for 0.4.x (Python).
 - `unity67/buildcheck.ps1`: builds a private copy of `Coop/` under `unity67/_check/<name>/`.
 - `mono-0.3/Coop/`, `mono-0.3/Probe/`, `mono-0.3/bot/`: the same three parts for the Mono version.
+- `third_party/Il2CppInterop/`: the source changes of the patched `Il2CppInterop.Runtime.dll`, with licence and
+  origin.
 
-Not in this repository: game files, interop and engine assemblies, BepInEx, release packages and installer,
-the patched Il2CppInterop.Runtime, saves, logs, and the shared test harness (start and stop scripts, runners,
-window placement, lag proxy).
+Not in this repository: game files, interop and engine assemblies, BepInEx, the release package and its
+installer, saves, logs, the scripts that generate the interop assemblies, and the test harness (start and stop
+scripts, runners, window placement, lag proxy).
 
 ## Build
 
@@ -45,9 +109,11 @@ Needs the .NET SDK (the projects target `net6.0` and `netstandard2.1`) and a cop
 installed. Never build against, or copy into, a game install that is used for playing; use a separate copy.
 
 1. Copy `Directory.Build.props.user.example` to `Directory.Build.props.user` in the repo root and set `GameDir`.
-   The file is ignored by git. For `unity67/` the copy needs BepInEx 6 IL2CPP, started once, so that
-   `BepInEx\interop` holds the generated interop assemblies.
-2. Build:
+   The file is ignored by git.
+2. For `unity67/`, `GameDir` must hold BepInEx 6 IL2CPP with a filled `BepInEx\interop` folder. BepInEx be.793
+   cannot generate these assemblies for Unity 6000.7 by itself; they were made with a separate generation step
+   whose scripts are not in this repository. A copy of the game with the release package installed has them.
+3. Build:
 
    ```
    dotnet build unity67/Coop/DinaoCoop.csproj -c Release -o out
@@ -55,7 +121,7 @@ installed. Never build against, or copy into, a game install that is used for pl
    ```
 
    Or pass the path on the command line: `-p:GameDir="<game dir>"`.
-3. The Mono tree sets `GameDir` in its project file, so it only takes the command-line form:
+4. The Mono tree sets `GameDir` in its project file, so it only takes the command-line form:
 
    ```
    dotnet build mono-0.3/Coop/DinaoCoop.csproj -c Release -o out -p:GameDir="<game dir>"
@@ -65,13 +131,8 @@ The build stops with an error when `GameDir` has no `BepInEx\core` folder. The t
 carry a fallback `GameDir` of the machine they were written on; `Directory.Build.props.user` or `-p:GameDir`
 overrides it.
 
-Bump `Plugin.Version` before building a new version.
-
-## Install
-
-Players install the release package (zip with `Installieren.cmd` / `install.ps1`), not a build from this
-repository. The installer checks the game version, backs up older mod files and copies BepInEx, the interop
-assemblies and the plugin. By hand: `DinaoCoop.dll` goes to `<game dir>\BepInEx\plugins\DinaoCoop\`.
+`DinaoCoop.dll` goes to `<game dir>\BepInEx\plugins\DinaoCoop\`. Bump `Plugin.Version` before building a new
+version. The patched `Il2CppInterop.Runtime.dll` is built as described in `third_party/Il2CppInterop/README.md`.
 
 ## Tests
 
@@ -79,16 +140,28 @@ The bots drive two real game copies through the probe plugin (default port 47811
 the test kit layout of the machine they were written on (paths under `D:\coop-test\dinao-u67`) and the kit's runner
 scripts, which are not part of this repository. Test-only code paths in the mod need `DINAO_COOP_TESTMODE=1`.
 
-## Known issues (0.4.3)
-
-- Sandbox: a farm with fields placed by the guest sometimes did not reach the host in the bot test (since 0.4.0,
-  not reproducible on demand). Placing the farm again works.
-- Only checkable with two human players, not covered by bots: Steam join with two PCs and two accounts, Steam
-  overlay "Join game", invite, find players, join code, invite during a running mission, long and empty friend
-  lists.
-
 ## QA level
 
-Bot-tested. 0.4.3 was built from the `unity67/` source of this commit (dev build z15k). Bot runs on build
-27491647: all 43 challenge missions green (27 runs on z15k, the other 16 maps last green on the previous dev
-build z15j). Not playtested by humans yet.
+Bot-tested. The 0.4.3 package holds dev build z15k. `unity67/` is its source; a few comment lines were reworded
+afterwards, no code line. Bot runs on game build 27491647: all 43 challenge missions green on z15k. 0.4.3 has
+not been playtested by two human players yet.
+
+## Open before a public release
+
+- Release package: the package used for testing so far ships interop and engine assemblies that were generated
+  from the game's files. A public package must not contain them. Its installer has to generate them on the
+  player's PC from the player's own game files; that step is not built yet.
+- The public package needs a licence folder (LGPL-2.1 for BepInEx, LGPL-3.0 for Il2CppInterop, MIT for the mod,
+  the notices of the bundled libraries and of the .NET runtime) and a public readme.
+- The two `unity67` project files still carry a fallback `GameDir` of the machine they were written on. Remove
+  it.
+- The scripts that generate the interop assemblies are not in this repository, so `unity67/` cannot be built
+  from scratch by someone else yet.
+
+## Licence
+
+- The mod's own code (everything outside `third_party/`) is under the MIT licence, see `LICENSE`.
+- `third_party/Il2CppInterop/` is modified code of Il2CppInterop (https://github.com/BepInEx/Il2CppInterop) under
+  the LGPL-3.0; licence text and origin are in that folder.
+- The mod needs BepInEx 6 (https://github.com/BepInEx/BepInEx, LGPL-2.1) and the libraries it brings along. They
+  are not part of this repository.
