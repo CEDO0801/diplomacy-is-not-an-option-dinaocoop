@@ -25,6 +25,8 @@ namespace DinaoCoop
     ///   rclick &lt;x&gt; &lt;y&gt;                 move there, left button down, up a few frames later
     ///   rbuttons [needle]               active UI buttons: name, text, centre on screen, interactable
     ///   rcode                           the join code field: text, focus, rect on screen, keys and clicks it took
+    ///   rpeer                           partner name: length, short hash, shown in the status line / page text (never the name)
+    ///   rkick ask|ok                    host page: press ENTFERNEN, then WIRKLICH ENTFERNEN? (press hook, real button code)
     ///   rhelpers                        construction helpers (scaffold, pillar, dust) whose building is retired or gone
     /// </summary>
     internal static unsafe class TestApi045
@@ -86,6 +88,24 @@ namespace DinaoCoop
                         ["clicks"] = GuiCompat.CodeClicks, ["x"] = r.center.x, ["y"] = Screen.height - r.center.y, ["w"] = r.width, ["h"] = r.height,
                         ["shown"] = CoopMenu.CodeRectFrame >= Time.frameCount - 5 });
                 }
+                case "rpeer":
+                {
+                    // the name itself is never returned (it is a real Steam name): length, a short hash, where it shows
+                    string n = Peer.Name, me = PartnerView.MyName();
+                    return Ok(new JObject { ["nameLen"] = n.Length, ["name"] = Hash(n), ["me"] = Hash(Peer.Clean(me)),
+                        ["inLine"] = n != "" && (CoopMenu.LineText ?? "").Contains(n), ["inNamed"] = n != "" && (CoopMenu.NamedText ?? "").Contains(n),
+                        ["role"] = Plugin.Role.ToString(), ["connected"] = Plugin.Net?.Connected ?? false });
+                }
+                case "rkick":
+                {
+                    // W1: the host page's kick button through the page's press hook (IMGUI buttons take OS mouse
+                    // events, not Input System events); the press runs the button's own code
+                    if (Plugin.Role != Role.Host) return Err("rkick only on the host");
+                    if (!CoopMenu.PageOpen) return Err("co-op page not open");
+                    string op = a.Length > 1 ? a[1] : "ask";
+                    CoopMenu.Press(op == "ok" ? Txt.KickConfirm.De : Txt.Kick.De);
+                    return Ok(new JObject { ["press"] = op });
+                }
                 case "rhelpers": return Err("rhelpers needs the game world");
                 default: return null;
             }
@@ -103,6 +123,13 @@ namespace DinaoCoop
                 try { q.act(); _done++; }
                 catch (Exception ex) { Plugin.Write("test api: input event failed (" + q.what + "): " + (ex.InnerException ?? ex).Message); }
             }
+        }
+
+        private static string Hash(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            using (var h = System.Security.Cryptography.SHA256.Create())
+                return BitConverter.ToString(h.ComputeHash(System.Text.Encoding.UTF8.GetBytes(s)), 0, 4).Replace("-", "").ToLowerInvariant();
         }
 
         private static void At(int frame, string what, Action act) => Queue.Add((frame, what, act));

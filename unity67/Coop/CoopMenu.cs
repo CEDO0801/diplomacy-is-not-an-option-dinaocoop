@@ -748,7 +748,9 @@ namespace DinaoCoop
             // 0.4.5 W3: a visible frame (brighter while focused), so the field reads as a field
             GuiCompat.DrawTex(new Rect(codeRect.x - 2 * s, codeRect.y - 2 * s, codeRect.width + 4 * s, codeRect.height + 4 * s), codeFocus ? _btnH : _btnA);
             GuiCompat.DrawTex(codeRect, _fieldBg);
-            _code = GuiCompat.CodeField(codeRect, _code, 20, _field, PasteCode, out bool submit, CodeFieldId);
+            bool submit = false;
+            if (Features.On("codefield")) _code = GuiCompat.CodeField(codeRect, _code, 20, _field, PasteCode, out submit, CodeFieldId);
+            else _code = GuiCompat.TextField(codeRect, _code, 20, _field); // mutation runs: the 0.4.3 field
             _code = CodeDigits(_code);
             if (_code == "" && !GuiCompat.FieldFocused(CodeFieldId)) GUI.Label(codeRect, Txt.CodeHint.S, _dimCenter);
             if (Event.current.type == EventType.Repaint) Drawn.Add(GuiCompat.FieldFocused(CodeFieldId) ? "code:focused" : "code:field");
@@ -765,6 +767,7 @@ namespace DinaoCoop
                 ? (Plugin.Net.Connected ? Named(Txt.LineNamedConnected, Txt.LineHostConnected) : Txt.LineHostAlone.S)
                 : !GuestPuppetSystem.Active && Status != "" ? "Co-op: " + Txt.Now(Status)
                 : (Plugin.Net.Connected ? Named(Txt.LineGuestOf, Txt.LineGuestConnected) : Txt.LineGuestLost.S);
+            LineText = text;
             GUI.Label(new Rect(12, 8, 440, 24), text, _label); // top left: free in the game's HUD
         }
 
@@ -772,8 +775,12 @@ namespace DinaoCoop
         private static string Named(L withName, L without)
         {
             string n = Peer.Name;
-            return n == "" ? without.S : withName.F(n);
+            string t = n == "" ? without.S : withName.F(n);
+            NamedText = t;
+            return t;
         }
+        /// <summary>Test API (rpeer): the last status line and the last text with the partner's name.</summary>
+        internal static string LineText = "", NamedText = "";
         private static float _kickAskUntil;
     }
 }
