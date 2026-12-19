@@ -288,6 +288,7 @@ namespace DinaoCoop
             catch (Exception ex) { Guard.Report("MenuDrain", ex); }
             try { Peer.Tick(); Peer.KickTick(); }
             catch (Exception ex) { Guard.Report("Peer", ex); }
+            if (Plugin.TestMode) try { TestApi045.Tick(); } catch (Exception ex) { Guard.Report("TestApi045", ex); }
         }
 
         /// <summary>0.4.0: the Driver slots only run in the game world (Hook needs UIInputHandler), so in the main menu

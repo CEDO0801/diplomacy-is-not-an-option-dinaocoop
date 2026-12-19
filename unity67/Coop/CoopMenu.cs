@@ -41,6 +41,8 @@ namespace DinaoCoop
         /// <summary>Test: the code field's text and focus.</summary>
         public static string CodeText => _code;
         public static bool CodeFocused => GuiCompat.FieldFocused(CodeFieldId);
+        internal static Rect CodeRectGui;
+        internal static int CodeRectFrame = -100;
         internal static string[] ParityEdit() => Plugin.TestMode
             ? GuiCompat.ParityTrial(PasteCode) : throw new InvalidOperationException();
         private static List<(ulong id, string name)> _friends = new List<(ulong, string)>();
@@ -741,6 +743,7 @@ namespace DinaoCoop
             GUI.Label(new Rect(x, y, w, 36 * s), Txt.PasteTitle.S, _nameCopy);
             y += 44 * s;
             var codeRect = new Rect(x, y, w * 0.5f, 52 * s);
+            CodeRectGui = codeRect; CodeRectFrame = UnityEngine.Time.frameCount;
             bool codeFocus = GuiCompat.FieldFocused(CodeFieldId);
             // 0.4.5 W3: a visible frame (brighter while focused), so the field reads as a field
             GuiCompat.DrawTex(new Rect(codeRect.x - 2 * s, codeRect.y - 2 * s, codeRect.width + 4 * s, codeRect.height + 4 * s), codeFocus ? _btnH : _btnA);
