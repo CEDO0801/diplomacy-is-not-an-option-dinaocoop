@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>Il2CppInterop.Runtime</AssemblyName>
+    <RootNamespace>Il2CppInterop.Runtime</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <Version>1.5.3</Version>
+    <InformationalVersion>1.5.3+dbda1cb353b0f4253345dc45136d170b9e50a5a0-u67patch</InformationalVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DebugType>embedded</DebugType>
+    <NoWarn>$(NoWarn);1591;CS8600;CS8601;CS8602;CS8603;CS8604;CS8618;CS8625</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="D:/coop-test/dinao-u67/src-il2cppinterop/x/Il2CppInterop-dbda1cb353b0f4253345dc45136d170b9e50a5a0/Il2CppInterop.Runtime/**/*.cs" Exclude="D:/coop-test/dinao-u67/src-il2cppinterop/x/Il2CppInterop-dbda1cb353b0f4253345dc45136d170b9e50a5a0/Il2CppInterop.Runtime/obj/**;D:/coop-test/dinao-u67/src-il2cppinterop/x/Il2CppInterop-dbda1cb353b0f4253345dc45136d170b9e50a5a0/Il2CppInterop.Runtime/bin/**" />
+    <Compile Include="Class_29_3.cs" />
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute"><_Parameter1>Il2CppInterop.HarmonySupport</_Parameter1></AssemblyAttribute>
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Il2Cppmscorlib"><HintPath>D:/coop-test/dinao-u67/src-il2cppinterop/x/Il2CppInterop-dbda1cb353b0f4253345dc45136d170b9e50a5a0/Il2CppInterop.Runtime/Libs/Il2Cppmscorlib.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Il2CppInterop.Common"><HintPath>D:/coop-test/dinao-u67/A/BepInEx/core/Il2CppInterop.Common.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Iced"><HintPath>D:/coop-test/dinao-u67/A/BepInEx/core/Iced.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.Extensions.Logging.Abstractions"><HintPath>D:/coop-test/dinao-u67/A/dotnet/Microsoft.Extensions.Logging.Abstractions.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>
