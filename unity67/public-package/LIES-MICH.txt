@@ -1,104 +1,70 @@
 DinaoCoop 0.4.3 - Koop-Mod für Diplomacy is Not an Option
-(English: see README.txt)
+(English: README.txt)
 
-Koop für zwei Spieler: Host und Gast spielen dieselbe Partie in derselben Burg.
+Zwei Spieler spielen dieselbe Partie in derselben Burg.
 
-Inoffizielle Fan-Mod. Sie hat keine Verbindung zu den Entwicklern oder dem Publisher des
-Spiels und wird von ihnen nicht unterstützt. Beide Spieler brauchen das Spiel auf Steam.
-Dieses Paket enthält keine Spieldateien.
+Inoffizielle Fan-Mod, ohne Verbindung zu den Entwicklern oder dem Publisher des Spiels.
+Beide Spieler brauchen das Spiel auf Steam. Das Paket enthält keine Spieldateien.
 
 
-Welche Spielversion
--------------------
-Nur die Steam-Vollversion, Spiel-Build 27491647, ohne Beta.
-Der Installer prüft die Spielversion und bricht bei einem anderen Build ab. Nach einem
-Spiel-Update passt die Mod erst wieder, wenn es eine neue Mod-Version gibt.
-Beide Spieler brauchen dieselbe Mod-Version (0.4.3).
-Der Installer braucht das .NET Framework 4.7.2 oder neuer. Es ist in Windows 10 und 11
-schon enthalten.
+Voraussetzungen
+---------------
+- Steam-Vollversion, Spiel-Build 27491647, ohne Beta. Der Installer prüft das.
+- Beide Spieler brauchen Mod-Version 0.4.3.
+- .NET Framework 4.7.2 oder neuer (in Windows 10 und 11 enthalten).
 
 
 Installation
 ------------
-1. Spiel schließen. In Steam unter Eigenschaften > Betas "Keine" wählen und das Update
-   abwarten.
+1. Spiel schließen. In Steam unter Eigenschaften > Betas "Keine" wählen.
 2. Die ZIP-Datei außerhalb des Spielordners entpacken.
 3. Installieren.cmd doppelklicken.
-   - Der Installer sucht das Spiel über Steam. Findet er es nicht, im entpackten Ordner
-     in der Eingabeaufforderung ausführen:
+   Beim ersten Mal erzeugt der Installer aus deinem Spiel die Dateien für den Mod-Lader
+   (ein bis drei Minuten, ohne Internet). Alte Mod-Dateien sichert er im Spielordner unter
+   "_vor-coop-0.4.0". Den Ordner BepInEx\plugins ersetzt er, andere Mods vorher sichern.
+   Spielstände bleiben unberührt.
+   Findet er das Spiel nicht:
      powershell -ExecutionPolicy Bypass -File install.ps1 -Game "<Spielordner>"
-   - Er erzeugt die Verbindungsdateien für den Mod-Lader (Ordner BepInEx\interop) auf
-     deinem PC aus deinen eigenen Spieldateien (GameAssembly.dll und global-metadata.dat
-     der normalen Steam-Version). Dafür liest das beiliegende Werkzeug Cpp2IL diese
-     Dateien einmal aus; die Zwischendateien löscht der Installer danach wieder. Das
-     braucht kein Internet und dauert ein bis drei Minuten.
-   - Er legt einmal die Sicherung "_vor-coop-0.4.0" im Spielordner an. Ältere Mod-Dateien
-     (BepInEx, winhttp.dll, doorstop_config.ini) wandern dorthin.
-   - Bei einem Update ersetzt er den Inhalt von BepInEx\plugins. Andere Mods vorher
-     selbst sichern.
-   - Spielstände fasst der Installer nicht an.
-4. Das Spiel über Steam starten. Im Hauptmenü stehen rechts "CO-OP" und die Version 0.4.3.
-   Der erste Start kann etwas länger dauern.
+4. Spiel über Steam starten. Im Hauptmenü steht rechts "CO-OP" und 0.4.3.
 
-Meldungen des Installers stehen in BepInEx\DinaoCoop-install.log im Spielordner.
+Log des Installers: BepInEx\DinaoCoop-install.log im Spielordner.
 
 
 Deinstallation
 --------------
-Spiel schließen und Deinstallieren.cmd im entpackten Ordner starten. Danach ist der
-Spielordner wieder im Stand vor der Installation.
-Vor einem Wechsel auf eine andere Spielversion zuerst deinstallieren.
+Spiel schließen, Deinstallieren.cmd starten. Vor einem Wechsel der Spielversion
+zuerst deinstallieren.
 
 
 Zusammen spielen
 ----------------
-Das Koop-Menü ist auf Deutsch.
+Host: "CO-OP" > "SPIEL HOSTEN" > "WEITER ZUM SPIEL", dann Partie starten oder Spielstand
+laden. Im Endlosmodus die Zeit starten.
 
-Host:
-- "CO-OP" > "SPIEL HOSTEN" > "WEITER ZUM SPIEL", dann eine neue Partie starten oder einen
-  Spielstand laden. Im Endlosmodus die Zeit starten.
+Gast: unter "CO-OP" beim Host "BEITRETEN" wählen, oder den Code des Hosts mit "EINFÜGEN"
+und "VERBINDEN" eingeben. Für eine Steam-Einladung das Spiel beim Gast vorher schließen.
 
-Gast:
-- "CO-OP" öffnen und beim Host "BEITRETEN" wählen.
-- Oder: Der Host kopiert seinen Code und schickt ihn dem Gast. Der Gast wählt "EINFÜGEN"
-  und "VERBINDEN".
-- Für eine Steam-Einladung das Spiel beim Gast vorher schließen.
-
-Gut zu wissen:
-- Gespeichert wird beim Host. Zum Weiterspielen lädt der Host den Spielstand und der Gast
-  tritt wieder bei.
-- Im normalen Spiel ändern beide Spieler Tempo und Pause für beide.
-- In Zwischensequenzen können beide pausieren. Tempo und Überspringen liegen beim Host.
-- Kampagnen-Entscheidungen trifft der Host.
-- Challenge-Missionen startet nur der Host, der Gast kommt automatisch mit.
+- Gespeichert wird beim Host. Zum Weiterspielen lädt der Host, der Gast tritt wieder bei.
+- Tempo und Pause können beide ändern. In Zwischensequenzen können beide pausieren,
+  Tempo und Überspringen liegen beim Host.
+- Kampagnen-Entscheidungen und Challenge-Missionen startet der Host.
 - Öffnet der Gast das Forschungsfenster, pausiert das Spiel für beide.
 
 
-Bekannte Fehler und Grenzen
----------------------------
-- Sandbox: Eine Farm mit Feldern, die der Gast setzt, kommt manchmal nicht beim Host an.
-  Dann die Farm noch einmal setzen.
-- Geprüft wurde mit automatischen Tests auf zwei lokalen Spielkopien. Beitritt über Steam
-  mit zwei PCs und zwei Konten, Einladungen und der Beitrittscode sind noch nicht von zwei
-  Spielern geprüft.
-- Im Sandbox-Angriffsmenü von Hand ausgelöste Wellen, die Sicht im DLC und der Bossbalken
-  in zwei Kampagnenmissionen sind nicht abschließend geprüft.
-- In der ersten Kampagnenmission startet ein Linksklick des Hosts auf dem Siegbildschirm
-  das Outro. Der Gast kann es nicht allein überspringen.
+Bekannte Fehler
+---------------
+- Sandbox: Eine Farm, die der Gast setzt, kommt manchmal nicht beim Host an. Dann noch
+  einmal setzen.
+- Erste Kampagnenmission: Ein Linksklick des Hosts auf dem Siegbildschirm startet das
+  Outro. Der Gast kann es nicht allein überspringen.
 
-Bei einem Fehler: Vor dem nächsten Start bei beiden Spielern diese Dateien aus dem
-Spielordner sichern und dem Fehlerbericht beilegen:
-  BepInEx\dinao_coop.log
-  BepInEx\LogOutput.log
+Fehler melden: bei beiden Spielern BepInEx\dinao_coop.log und BepInEx\LogOutput.log vor
+dem nächsten Start sichern und beilegen.
 
 
 Lizenzen
 --------
-Die Mod steht unter der MIT-Lizenz. Der Mod-Lader BepInEx (LGPL-2.1), Il2CppInterop
-(LGPL-3.0, mit einer kleinen Änderung für Unity 6.7, Quelltext liegt bei) und weitere
-Bibliotheken liegen unverändert bei. Der Installer nutzt Cpp2IL (MIT, Copyright Sam Byass),
-unverändert gebaut aus Commit 984832ed des noch offenen Pull Requests #636 (Änderung von
-glockyco, Unterstützung für Unity 6000.7); das ist keine offizielle Cpp2IL-Version.
-Alle Lizenztexte und die Liste der Bestandteile
-stehen im Ordner LICENSES, Übersicht in LICENSES\THIRD-PARTY-NOTICES.txt.
-Die Prüfsummen aller Dateien stehen in SHA256SUMS.txt.
+Mod: MIT. Mitgeliefert: BepInEx (LGPL-2.1), Il2CppInterop (LGPL-3.0, mit kleiner Änderung
+für Unity 6.7, Quelltext liegt bei) und Cpp2IL (MIT, gebaut aus Pull Request #636, Commit
+984832ed, keine offizielle Version) samt Bibliotheken. Alle Lizenztexte im Ordner LICENSES,
+Übersicht in LICENSES\THIRD-PARTY-NOTICES.txt. Prüfsummen in SHA256SUMS.txt.
