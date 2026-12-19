@@ -21,7 +21,26 @@ namespace DinaoCoop
         public static void Notice(string text, float secs = 3f) { _notice = text; _noticeUntil = UnityEngine.Time.realtimeSinceStartup + secs; }
         private static bool _joinOpen;
         private static string _code = "";
-        private static string PasteCode(string value) => value.Trim();
+        // 0.4.5 W3: the code is a Steam id (digits). A paste may carry more ("+coopjoin 7656...", a chat line):
+        // the longest run of digits is the code. Typed text keeps digits only.
+        private static string PasteCode(string value)
+        {
+            string best = "", run = "";
+            foreach (char c in (value ?? "") + " ")
+                if (c >= '0' && c <= '9') run += c;
+                else { if (run.Length > best.Length) best = run; run = ""; }
+            return best.Length > 20 ? best.Substring(0, 20) : best;
+        }
+        private static string CodeDigits(string value)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (char c in value ?? "") if (c >= '0' && c <= '9' && sb.Length < 20) sb.Append(c);
+            return sb.ToString();
+        }
+        internal const int CodeFieldId = 45;
+        /// <summary>Test: the code field's text and focus.</summary>
+        public static string CodeText => _code;
+        public static bool CodeFocused => GuiCompat.FieldFocused(CodeFieldId);
         internal static string[] ParityEdit() => Plugin.TestMode
             ? GuiCompat.ParityTrial(PasteCode) : throw new InvalidOperationException();
         private static List<(ulong id, string name)> _friends = new List<(ulong, string)>();
@@ -401,6 +420,7 @@ namespace DinaoCoop
                 GuiCompat.SetState(_field, slot, null, cream);
             // the variants 0.3.x built per frame
             _dimRightSmall = GuiCompat.Make(_dim, alignment: TextAnchor.MiddleRight, fontSize: (int)(15 * s));
+            _dimCenter = GuiCompat.Make(_dim, alignment: TextAnchor.MiddleCenter);
             _nameWrap = GuiCompat.Make(_name, wordWrap: true, fontSize: (int)(18 * s));
             _headRight = GuiCompat.Make(_head, alignment: TextAnchor.MiddleRight);
             _headCenter = GuiCompat.Make(_head, alignment: TextAnchor.MiddleCenter);
@@ -419,7 +439,7 @@ namespace DinaoCoop
             _nText = GuiCompat.Make(GUI.skin.label, fontSize: (int)(30 * s), font: font, alignment: TextAnchor.MiddleCenter, wordWrap: false, textColor: cream);
             _listBg = Tex(new Color(0.10f, 0.08f, 0.07f, 0.9f));
         }
-        private GUIStyle _dimRightSmall, _nameWrap, _headRight, _headCenter, _head26, _dimLeft, _dimRight, _dimWrap, _nameLeft, _nameCopy, _textGreen, _textGold;
+        private GUIStyle _dimCenter, _dimRightSmall, _nameWrap, _headRight, _headCenter, _head26, _dimLeft, _dimRight, _dimWrap, _nameLeft, _nameCopy, _textGreen, _textGold;
 
         /// <summary>A button that the test driver can also press by its label.</summary>
         private static Texture2D _btnN, _btnH, _btnA;
@@ -720,10 +740,18 @@ namespace DinaoCoop
             y += listH + 24 * s;
             GUI.Label(new Rect(x, y, w, 36 * s), Txt.PasteTitle.S, _nameCopy);
             y += 44 * s;
-            GuiCompat.DrawTex(new Rect(x, y, w * 0.5f, 52 * s), _fieldBg);
-            _code = GuiCompat.TextField(new Rect(x, y, w * 0.5f, 52 * s), _code, 20, _field);
+            var codeRect = new Rect(x, y, w * 0.5f, 52 * s);
+            bool codeFocus = GuiCompat.FieldFocused(CodeFieldId);
+            // 0.4.5 W3: a visible frame (brighter while focused), so the field reads as a field
+            GuiCompat.DrawTex(new Rect(codeRect.x - 2 * s, codeRect.y - 2 * s, codeRect.width + 4 * s, codeRect.height + 4 * s), codeFocus ? _btnH : _btnA);
+            GuiCompat.DrawTex(codeRect, _fieldBg);
+            _code = GuiCompat.CodeField(codeRect, _code, 20, _field, PasteCode, out bool submit, CodeFieldId);
+            _code = CodeDigits(_code);
+            if (_code == "" && !GuiCompat.FieldFocused(CodeFieldId)) GUI.Label(codeRect, Txt.CodeHint.S, _dimCenter);
+            if (Event.current.type == EventType.Repaint) Drawn.Add(GuiCompat.FieldFocused(CodeFieldId) ? "code:focused" : "code:field");
             if (Btn(new Rect(x + w * 0.52f, y, w * 0.23f, 52 * s), Txt.Paste, _small)) _code = PasteCode(GUIUtility.systemCopyBuffer);
-            if (Btn(new Rect(x + w * 0.77f, y, w * 0.23f, 52 * s), Txt.Connect, _small)) Status = Join(_code) == "ok" ? "" : Txt.BadCode.S;
+            if (submit) Plugin.Write("co-op page: code field Enter (" + _code.Length + " digits)");
+            if (Btn(new Rect(x + w * 0.77f, y, w * 0.23f, 52 * s), Txt.Connect, _small) || submit) Status = Join(_code) == "ok" ? "" : Txt.BadCode.S;
             y += 64 * s;
             if (Status != "") GUI.Label(new Rect(x, y, w, 60 * s), Txt.Now(Status), _text);
         }

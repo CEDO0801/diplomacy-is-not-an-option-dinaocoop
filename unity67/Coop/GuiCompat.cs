@@ -641,6 +641,69 @@ namespace DinaoCoop
 
         /// <summary>True when one of the TextField replacements has keyboard focus.</summary>
         public static bool TextFieldFocused => _focusedField >= 0;
+        public static bool FieldFocused(int id) => _focusedField == id;
+
+        // 0.4.5 W3 (owner playtest 0.4.3): the owner could not type into the join code field. IMGUI gets its key events
+        // from the OS, but this build reads input through the Input System only (0.4.1 #19: Esc often never reached
+        // IMGUI), and nothing ever proved typing worked. The code field now also takes focus and keys from the Input
+        // System (Inp: the keyboard and mouse the game reads), once per frame; with a keyboard there, IMGUI key events of
+        // the focused field are used up so nothing is typed twice. Enter submits.
+        private static int _codeFrame = -1;
+        private static bool _codeMouseWas;
+        /// <summary>Test: keys the code field took from the Input System, and clicks that focused it.</summary>
+        public static int CodeKeys, CodeClicks;
+        private static readonly KeyCode[] CodeEdit =
+            { KeyCode.Backspace, KeyCode.Delete, KeyCode.LeftArrow, KeyCode.RightArrow, KeyCode.Home, KeyCode.End };
+
+        public static string CodeField(Rect r, string text, int maxLength, GUIStyle s, Func<string, string> filter, out bool submit, int id)
+        {
+            submit = false;
+            text = text ?? "";
+            var e = Event.current;
+            bool kbd = false;
+            try { kbd = UnityEngine.InputSystem.Keyboard.current != null || Inp.Virtual; } catch (Exception) { }
+            if (e != null && Time.frameCount != _codeFrame)
+            {
+                _codeFrame = Time.frameCount;
+                try { text = CodeInput(r, text, maxLength, filter, ref submit, id); }
+                catch (Exception ex) { Fail("CodeField", ex); }
+            }
+            if (kbd && _focusedField == id && e != null && e.type == EventType.KeyDown) e.Use();
+            text = TextField(r, text, maxLength, s, id);
+            return filter(text);
+        }
+
+        private static string CodeInput(Rect r, string text, int maxLength, Func<string, string> filter, ref bool submit, int id)
+        {
+            bool mouse = Inp.GetMouseButton(0);
+            if (mouse && !_codeMouseWas)
+            {
+                var p = Inp.mousePosition;
+                if (r.Contains(new Vector2(p.x, Screen.height - p.y)))
+                {
+                    if (_focusedField != id) { _focusedField = id; _caret = _anchor = text.Length; CodeClicks++; }
+                }
+                else if (_focusedField == id) _focusedField = -1;
+            }
+            _codeMouseWas = mouse;
+            if (_focusedField != id) return text;
+            _caret = Mathf.Clamp(_caret, 0, text.Length); _anchor = Mathf.Clamp(_anchor, 0, text.Length);
+            bool ctrl = Inp.GetKey(KeyCode.LeftControl) || Inp.GetKey(KeyCode.RightControl);
+            bool shift = Inp.GetKey(KeyCode.LeftShift) || Inp.GetKey(KeyCode.RightShift);
+            bool focused = true;
+            void Key(KeyCode k, char ch)
+            {
+                text = ApplyKey(text, maxLength, k, ch, ctrl, shift, () => { }, () => filter(GUIUtility.systemCopyBuffer), ref focused);
+                CodeKeys++;
+            }
+            if (!ctrl)
+                for (int d = 0; d <= 9; d++)
+                    if (Inp.GetKeyDown(KeyCode.Alpha0 + d) || Inp.GetKeyDown(KeyCode.Keypad0 + d)) Key(KeyCode.None, (char)('0' + d));
+            foreach (var k in CodeEdit) if (Inp.GetKeyDown(k)) Key(k, '\0');
+            if (ctrl) foreach (var k in new[] { KeyCode.A, KeyCode.C, KeyCode.X, KeyCode.V }) if (Inp.GetKeyDown(k)) Key(k, '\0');
+            if (Inp.GetKeyDown(KeyCode.Return) || Inp.GetKeyDown(KeyCode.KeypadEnter)) { submit = true; _focusedField = -1; CodeKeys++; }
+            return text;
+        }
 
         // ---------- fonts (Font.GetOSInstalledFontNames / CreateDynamicFontFromOSFont are stripped) ----------
 
