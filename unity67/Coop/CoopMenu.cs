@@ -51,13 +51,13 @@ namespace DinaoCoop
 
         // ---- z14x S1 (REVIEW-STEAM): a Steam join that does not reach the host says so, and can be cancelled
 
-        public const string HostUnreachable = "Host nicht erreichbar (hostet er schon?)";
+        public static string HostUnreachable => Txt.HostUnreachable.S;
 
         // ---- z14z 8.3 / N2 (REVIEW-Z14X)
-        public const string SteamBlockedText = "Steam-Co-op geht so nicht, Mod neu installieren.";
+        public static string SteamBlockedText => Txt.SteamBlocked.S;
         /// <summary>Set when the layout self test or the loopback test failed (Plugin.BlockSteam); shown on the co-op page.</summary>
         public static string SteamBlocked = "";
-        public const string OtherBuild = "Dein Freund hat einen anderen Mod-Stand. Ihr braucht beide genau dieses Paket.";
+        public static string OtherBuild => Txt.OtherBuild.S;
         internal static bool OtherBuildSeen => (Plugin.Net as SteamTransport)?.ProtocolMismatch == true;
 
         internal static void BlockSteam(string why)
@@ -86,7 +86,7 @@ namespace DinaoCoop
         {
             if (Plugin.Role != Role.Guest) return "not joining";
             Plugin.StopCoop("ABBRECHEN on the join page");
-            Status = "Beitritt abgebrochen.";
+            Status = Txt.JoinCancelled.S;
             return "ok";
         }
 
@@ -194,8 +194,8 @@ namespace DinaoCoop
                 // z14x S4: during a mission (or a loading screen) a join would load the host's save over the running game:
                 // only remember it; PendingJoinTick starts it in the main menu
                 _pendingJoin = code;
-                Status = "Zum Beitreten bitte ins Hauptmenü gehen.";
-                Notice("Beitritt vorgemerkt: geh ins Hauptmenü, dann geht es los.", 8f);
+                Status = Txt.GoToMenuToJoin.S;
+                Notice(Txt.JoinQueued.S, 8f);
                 Plugin.Write($"steam join request for host {code} stored: starts in the main menu");
                 return "pending";
             }
@@ -423,6 +423,17 @@ namespace DinaoCoop
 
         /// <summary>A button that the test driver can also press by its label.</summary>
         private static Texture2D _btnN, _btnH, _btnA;
+        /// <summary>0.4.4: a table button shows the text in the game's language; the test driver can press it by its
+        /// German or its English label.</summary>
+        private static readonly List<string> DrawnOther = new List<string>();
+        private static bool Btn(Rect r, L label, GUIStyle st)
+        {
+            string shown = label.S, other = shown == label.De ? label.En : label.De;
+            if (Event.current.type == EventType.Repaint) DrawnOther.Add(other.ToUpperInvariant());
+            if (_press != null && _press == other.ToUpperInvariant()) _press = shown.ToUpperInvariant();
+            return Btn(r, shown, st);
+        }
+
         private static bool Btn(Rect r, string label, GUIStyle st)
         {
             if (Event.current.type == EventType.Repaint)
@@ -449,7 +460,7 @@ namespace DinaoCoop
         private void Draw()
         {
             Styles();
-            if (Event.current.type == EventType.Repaint) Drawn.Clear();
+            if (Event.current.type == EventType.Repaint) { Drawn.Clear(); DrawnOther.Clear(); }
             string scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
             bool menu = scene == "MainMenu" && !UI.LoadingProgressBar.inProgress;
             if (!menu && PageOpen) PageOpen = false;
@@ -460,7 +471,7 @@ namespace DinaoCoop
             else if (menu) DrawMenu();
             else if (Plugin.Role != Role.Off) DrawStatusLine();
             if (_notice != "" && UnityEngine.Time.realtimeSinceStartup < _noticeUntil) DrawNotice();
-            if (Event.current.type == EventType.Repaint) { _buttons = string.Join("|", Drawn); if (_press != null && !Drawn.Exists(d => d.ToUpperInvariant() == _press)) { Plugin.Write($"co-op page: no button \"{_press}\""); _press = null; } }
+            if (Event.current.type == EventType.Repaint) { _buttons = string.Join("|", Drawn); if (_press != null && !Drawn.Exists(d => d.ToUpperInvariant() == _press) && !DrawnOther.Contains(_press)) { Plugin.Write($"co-op page: no button \"{_press}\""); _press = null; } }
         }
 
         // playtest 0.3.9 #3: the old one-line hint was too small. Now a box in the look of the F10 list: dark brown,
@@ -482,7 +493,7 @@ namespace DinaoCoop
             GuiCompat.DrawTex(new Rect(r.x, r.yMax - b, r.width, b), _nGold);
             GuiCompat.DrawTex(new Rect(r.x, r.y, b, r.height), _nGold);
             GuiCompat.DrawTex(new Rect(r.xMax - b, r.y, b, r.height), _nGold);
-            GUI.Label(new Rect(r.x, r.y + 4 * s, r.width, 26 * s), "Co-op", _nHead);
+            GUI.Label(new Rect(r.x, r.y + 4 * s, r.width, 26 * s), Txt.CoopTitle.S, _nHead);
             GuiCompat.DrawTex(new Rect(r.center.x - 50 * s, r.y + 38 * s, 100 * s, Mathf.Max(1f, s)), _nGold);
             GUI.Label(new Rect(r.x + 16 * s, r.y + 44 * s, r.width - 32 * s, 50 * s), content, _nText);
             GUI.color = old;
@@ -514,23 +525,23 @@ namespace DinaoCoop
             Drawn.Add("version:" + Plugin.Label);
             if (Plugin.Role == Role.Off)
             {
-                if (Btn(new Rect(x + 10 * s, y + 10 * s, w - 20 * s, 44 * s), "CO-OP", _small)) OpenPage();
+                if (Btn(new Rect(x + 10 * s, y + 10 * s, w - 20 * s, 44 * s), Txt.CoopButton, _small)) OpenPage();
                 if (SteamBlocked != "")
                 {
-                    GUI.Label(new Rect(x, y + h + 28 * s, w, 50 * s), SteamBlocked, _textGold);
-                    Drawn.Add("error:" + SteamBlocked);
+                    GUI.Label(new Rect(x, y + h + 28 * s, w, 50 * s), Txt.Now(SteamBlocked), _textGold);
+                    Drawn.Add("error:" + Txt.Now(SteamBlocked));
                 }
                 return;
             }
             bool other = Plugin.Net.Connected && OtherBuildSeen;
             string line = other ? OtherBuild : Plugin.Role == Role.Host
-                ? (Plugin.Net.Connected ? "Freund verbunden. Starte oder lade ein Spiel." : "Du bist Host. Warte auf deinen Freund ...")
-                : (Plugin.Net.Connected ? "Verbunden. Warte auf das Spiel des Hosts ..." : ConnectError != "" ? ConnectError : "Verbinde mit dem Host ...");
-            if (Plugin.Role == Role.Guest && !Plugin.Net.Connected && ConnectError != "") Drawn.Add("error:" + ConnectError);
+                ? (Plugin.Net.Connected ? Txt.MenuHostConnected.S : Txt.HostWaiting.S)
+                : (Plugin.Net.Connected ? Txt.GuestConnected.S : ConnectError != "" ? Txt.Now(ConnectError) : Txt.Connecting.S);
+            if (Plugin.Role == Role.Guest && !Plugin.Net.Connected && ConnectError != "") Drawn.Add("error:" + Txt.Now(ConnectError));
             if (other) Drawn.Add("error:" + OtherBuild);
             var st = _nameWrap;
             GUI.Label(new Rect(x + 12 * s, y + 8 * s, w - 24 * s, 54 * s), line, st);
-            if (Btn(new Rect(x + 10 * s, y + 66 * s, w - 20 * s, 44 * s), "CO-OP-SEITE", _small)) OpenPage();
+            if (Btn(new Rect(x + 10 * s, y + 66 * s, w - 20 * s, 44 * s), Txt.CoopPageButton, _small)) OpenPage();
         }
 
         private void DrawPage()
@@ -544,10 +555,10 @@ namespace DinaoCoop
             if (esc) { EscFrame = UnityEngine.Time.frameCount; if (Event.current.type == EventType.KeyDown) Event.current.Use(); Plugin.Write("co-op page: Esc"); ClosePage(); return; }
             // name row
             float cx = W / 2f;
-            GUI.Label(new Rect(cx - 400 * s, 160 * s, 250 * s, 58 * s), "Dein Name", _headRight);
+            GUI.Label(new Rect(cx - 400 * s, 160 * s, 250 * s, 58 * s), Txt.YourName.S, _headRight);
             GuiCompat.DrawTex(new Rect(cx - 130 * s, 160 * s, 480 * s, 58 * s), _btnN);
             GUI.Label(new Rect(cx - 130 * s, 160 * s, 480 * s, 58 * s), PartnerView.MyName(), _headCenter);
-            GUI.Label(new Rect(cx + 360 * s, 160 * s, 300 * s, 58 * s), "(dein Steam-Name)", _dimLeft);
+            GUI.Label(new Rect(cx + 360 * s, 160 * s, 300 * s, 58 * s), Txt.YourSteamName.S, _dimLeft);
             // two panels
             float py = 250 * s, ph = 720 * s, gap = 60 * s, pw = Mathf.Min(855 * s, (W - 3 * gap) / 2f);
             float lx = cx - gap / 2f - pw, rx = cx + gap / 2f;
@@ -558,48 +569,48 @@ namespace DinaoCoop
             if (SteamBlocked != "")
             {
                 // z14z 8.3: between the name row and the panels
-                GUI.Label(new Rect(lx, py - 31 * s, rx + pw - lx, 30 * s), SteamBlocked, _textGold);
-                if (Event.current.type == EventType.Repaint) Drawn.Add("error:" + SteamBlocked);
+                GUI.Label(new Rect(lx, py - 31 * s, rx + pw - lx, 30 * s), Txt.Now(SteamBlocked), _textGold);
+                if (Event.current.type == EventType.Repaint) Drawn.Add("error:" + Txt.Now(SteamBlocked));
             }
-            if (Btn(new Rect(lx, H - 80 * s, 240 * s, 66 * s), "ZURÜCK", _big)) ClosePage();
+            if (Btn(new Rect(lx, H - 80 * s, 240 * s, 66 * s), Txt.Back, _big)) ClosePage();
             GUI.Label(new Rect(W - 720 * s, H - 50 * s, 700 * s, 30 * s), "Co-op " + Plugin.Label, _dimRight);
         }
 
         private void DrawHostPanel(Rect p, float s)
         {
             float x = p.x + 60 * s, w = p.width - 120 * s, y = p.y + 40 * s;
-            GUI.Label(new Rect(x, y, w, 40 * s), "Spiel hosten", _headCenter);
+            GUI.Label(new Rect(x, y, w, 40 * s), Txt.HostTitle.S, _headCenter);
             y += 56 * s;
             if (Plugin.Role == Role.Off)
             {
-                GUI.Label(new Rect(x, y, w, 110 * s), "Du spielst das Spiel, dein Freund steuert dieselbe Siedlung mit. Verbindung über Steam, kein Port-Freischalten nötig.", _text);
+                GUI.Label(new Rect(x, y, w, 110 * s), Txt.HostIntro.S, _text);
                 y += 130 * s;
-                if (Btn(new Rect(x, y, w, 82 * s), "SPIEL HOSTEN", _big)) { Status = ""; Host(); }
+                if (Btn(new Rect(x, y, w, 82 * s), Txt.HostGame, _big)) { Status = ""; Host(); }
                 return;
             }
             if (Plugin.Role == Role.Guest)
             {
-                GUI.Label(new Rect(x, y, w, 80 * s), "Du trittst gerade einem Spiel bei.", _text);
+                GUI.Label(new Rect(x, y, w, 80 * s), Txt.JoiningNow.S, _text);
                 return;
             }
             bool conn = Plugin.Net.Connected;
             bool otherHost = conn && OtherBuildSeen;
             var st = conn && !otherHost ? _textGreen : _textGold;
-            GUI.Label(new Rect(x, y, w, 40 * s), otherHost ? OtherBuild : conn ? "Freund verbunden." : "Du bist Host. Warte auf deinen Freund ...", st);
+            GUI.Label(new Rect(x, y, w, 40 * s), otherHost ? OtherBuild : conn ? Txt.FriendConnected.S : Txt.HostWaiting.S, st);
             if (otherHost && Event.current.type == EventType.Repaint) Drawn.Add("error:" + OtherBuild);
             y += 50 * s;
-            GUI.Label(new Rect(x, y, w, 70 * s), "Danach startest oder lädst du ganz normal ein Spiel. Dein Freund kommt automatisch mit.", _text);
+            GUI.Label(new Rect(x, y, w, 70 * s), Txt.HostThen.S, _text);
             y += 84 * s;
-            GUI.Label(new Rect(x, y, w * 0.65f, 50 * s), "Dein Code: " + MyCode(), _nameLeft);
-            if (Btn(new Rect(x + w * 0.67f, y, w * 0.33f, 50 * s), "CODE KOPIEREN", _small)) { GUIUtility.systemCopyBuffer = MyCode(); Status = "Code kopiert. Schick ihn deinem Freund."; }
+            GUI.Label(new Rect(x, y, w * 0.65f, 50 * s), Txt.YourCode.S + MyCode(), _nameLeft);
+            if (Btn(new Rect(x + w * 0.67f, y, w * 0.33f, 50 * s), Txt.CopyCode, _small)) { GUIUtility.systemCopyBuffer = MyCode(); Status = Txt.CodeCopied.S; }
             y += 64 * s;
             if (!conn)
             {
-                GUI.Label(new Rect(x, y, w, 34 * s), "Freund einladen (Steam):", _nameCopy);
+                GUI.Label(new Rect(x, y, w, 34 * s), Txt.InviteTitle.S, _nameCopy);
                 y += 36 * s;
                 // z14x S4: a running DINAO gets the join request through the SteamJoin raw callback (unproven over real
                 // Steam, TESTLISTE 2.2 case A); a friend in a mission joins once he is in the main menu
-                GUI.Label(new Rect(x, y, w, 28 * s), "Am sichersten schließt dein Freund DINAO vorher (sonst: Hauptmenü).", _dimLeft);
+                GUI.Label(new Rect(x, y, w, 28 * s), Txt.InviteHint.S, _dimLeft);
                 y += 34 * s;
                 var friends = OnlineFriends();
                 float listH = p.yMax - 170 * s - y;
@@ -608,7 +619,7 @@ namespace DinaoCoop
                 _scrollInvite = GuiCompat.BeginScrollView(listRect, _scrollInvite, inner, _btnN);
                 var o = ListOrigin(listRect, _scrollInvite);
                 float ry = 0;
-                if (friends.Count == 0) GUI.Label(new Rect(o.x, o.y, inner.width, 40 * s), "Kein Steam-Freund online.", _dim);
+                if (friends.Count == 0) GUI.Label(new Rect(o.x, o.y, inner.width, 40 * s), Txt.NoFriendOnline.S, _dim);
                 foreach (var f in friends)
                 {
                     float top = o.y + ry;
@@ -616,13 +627,13 @@ namespace DinaoCoop
                     if (!RowVisible(listRect, top, 52 * s)) continue;
                     GuiCompat.DrawTex(new Rect(o.x, top, inner.width, 52 * s), _rowBg);
                     GUI.Label(new Rect(o.x + 14 * s, top, inner.width - 220 * s, 52 * s), f.name, _name);
-                    if (Btn(new Rect(o.x + inner.width - 190 * s, top + 6 * s, 180 * s, 40 * s), "EINLADEN", _small))
-                        Status = Invite(f.id.ToString()) == "ok" ? "Einladung an " + f.name + " gesendet." : "Einladung fehlgeschlagen.";
+                    if (Btn(new Rect(o.x + inner.width - 190 * s, top + 6 * s, 180 * s, 40 * s), Txt.Invite, _small))
+                        Status = Invite(f.id.ToString()) == "ok" ? Txt.InviteSent.F(f.name) : Txt.InviteFailed.S;
                 }
                 GuiCompat.EndScrollView();
             }
-            if (Status != "") GUI.Label(new Rect(x, p.yMax - 160 * s, w, 60 * s), Status, _text);
-            if (Btn(new Rect(x, p.yMax - 96 * s, w, 70 * s), "WEITER ZUM SPIEL", _big)) ClosePage();
+            if (Status != "") GUI.Label(new Rect(x, p.yMax - 160 * s, w, 60 * s), Txt.Now(Status), _text);
+            if (Btn(new Rect(x, p.yMax - 96 * s, w, 70 * s), Txt.ContinueToGame, _big)) ClosePage();
         }
 
         /// <summary>Scroll fallback (GuiCompat.ScrollClipActive false, the GUIClip push is missing): rows are drawn in
@@ -637,9 +648,9 @@ namespace DinaoCoop
         private void DrawJoinPanel(Rect p, float s)
         {
             float x = p.x + 60 * s, w = p.width - 120 * s, y = p.y + 40 * s;
-            GUI.Label(new Rect(x, y, w, 40 * s), "Beitreten", _headCenter);
+            GUI.Label(new Rect(x, y, w, 40 * s), Txt.JoinTitle.S, _headCenter);
             y += 56 * s;
-            if (Plugin.Role == Role.Host) { GUI.Label(new Rect(x, y, w, 80 * s), "Du bist Host. Dein Freund tritt dir bei.", _text); return; }
+            if (Plugin.Role == Role.Host) { GUI.Label(new Rect(x, y, w, 80 * s), Txt.HostNoJoin.S, _text); return; }
             if (Plugin.Role == Role.Guest)
             {
                 bool conn = Plugin.Net != null && Plugin.Net.Connected;
@@ -647,22 +658,22 @@ namespace DinaoCoop
                 // z14z N2: connected, but the host's keepalive carries another protocol: its parts would be dropped
                 bool other = conn && OtherBuildSeen;
                 var st = conn && !other ? _textGreen : _textGold;
-                GUI.Label(new Rect(x, y, w, 80 * s), other ? OtherBuild : conn ? "Verbunden. Warte auf das Spiel des Hosts ..." : err ? ConnectError : "Verbinde mit dem Host ...", st);
+                GUI.Label(new Rect(x, y, w, 80 * s), other ? OtherBuild : conn ? Txt.GuestConnected.S : err ? Txt.Now(ConnectError) : Txt.Connecting.S, st);
                 if (other && Event.current.type == EventType.Repaint) Drawn.Add("error:" + OtherBuild);
                 if (err)
                 {
-                    if (Event.current.type == EventType.Repaint) Drawn.Add("error:" + ConnectError);
-                    GUI.Label(new Rect(x, y + 84 * s, w, 70 * s), "Es wird weiter versucht. Mit ABBRECHEN kannst du einen anderen Freund wählen.", _dimWrap);
+                    if (Event.current.type == EventType.Repaint) Drawn.Add("error:" + Txt.Now(ConnectError));
+                    GUI.Label(new Rect(x, y + 84 * s, w, 70 * s), Txt.StillTrying.S, _dimWrap);
                 }
-                if (Status != "") GUI.Label(new Rect(x, y + 160 * s, w, 80 * s), Status, _text);
+                if (Status != "") GUI.Label(new Rect(x, y + 160 * s, w, 80 * s), Txt.Now(Status), _text);
                 // z14x S1c: stop this join (closes the Steam session, back to the friend list)
-                if (Btn(new Rect(x, y + 250 * s, w * 0.5f, 56 * s), "ABBRECHEN", _small)) Abort();
+                if (Btn(new Rect(x, y + 250 * s, w * 0.5f, 56 * s), Txt.Cancel, _small)) Abort();
                 return;
             }
-            GUI.Label(new Rect(x, y, w, 70 * s), "Steam-Freunde, die gerade DINAO spielen. Wer hostet, steht oben.", _text);
+            GUI.Label(new Rect(x, y, w, 70 * s), Txt.FriendsIntro.S, _text);
             y += 80 * s;
-            GUI.Label(new Rect(x, y, w * 0.6f, 44 * s), "Freunde", _head26);
-            if (Btn(new Rect(x + w - 200 * s, y, 200 * s, 44 * s), "AKTUALISIEREN", _small)) RefreshFriends(true);
+            GUI.Label(new Rect(x, y, w * 0.6f, 44 * s), Txt.Friends.S, _head26);
+            if (Btn(new Rect(x + w - 200 * s, y, 200 * s, 44 * s), Txt.Refresh, _small)) RefreshFriends(true);
             y += 54 * s;
             RefreshFriends();
             var list = new List<(ulong id, string name)>(_friends);
@@ -673,7 +684,7 @@ namespace DinaoCoop
             var listRect = new Rect(x + 8 * s, y + 8 * s, w - 16 * s, listH - 16 * s);
             _scrollJoin = GuiCompat.BeginScrollView(listRect, _scrollJoin, inner, _btnN);
             var o = ListOrigin(listRect, _scrollJoin);
-            if (list.Count == 0) GUI.Label(new Rect(o.x + 10 * s, o.y + 10 * s, inner.width - 20 * s, 80 * s), "Kein Steam-Freund spielt gerade DINAO. Er muss das Spiel starten (mit dieser Mod).", _dimWrap);
+            if (list.Count == 0) GUI.Label(new Rect(o.x + 10 * s, o.y + 10 * s, inner.width - 20 * s, 80 * s), Txt.NoFriendPlaying.S, _dimWrap);
             float ry = 0;
             foreach (var f in list)
             {
@@ -682,36 +693,36 @@ namespace DinaoCoop
                 if (!RowVisible(listRect, top, 56 * s)) continue;
                 bool hosts = _hosting.ContainsKey(f.id);
                 GuiCompat.DrawTex(new Rect(o.x, top, inner.width, 56 * s), _rowBg);
-                GUI.Label(new Rect(o.x + 12 * s, top, 110 * s, 56 * s), "FREUND", _tag);
-                GUI.Label(new Rect(o.x + 120 * s, top, inner.width - 340 * s, 56 * s), f.name + (hosts ? "  -  hostet" : "  -  im Spiel/Menü"), hosts ? _name : _dim);
+                GUI.Label(new Rect(o.x + 12 * s, top, 110 * s, 56 * s), Txt.FriendTag.S, _tag);
+                GUI.Label(new Rect(o.x + 120 * s, top, inner.width - 340 * s, 56 * s), f.name + (hosts ? Txt.Hosting.S : Txt.InGameOrMenu.S), hosts ? _name : _dim);
                 if (Event.current.type == EventType.Repaint) Drawn.Add((hosts ? "row:host:" : "row:idle:") + f.id);
                 // z14x S1a: only a friend whose rich presence offers a join (he hosts and waits) can be joined; joining the
                 // others only ever ended in "Verbinde mit dem Host ..."
                 if (hosts)
                 {
-                    if (Btn(new Rect(o.x + inner.width - 200 * s, top + 7 * s, 190 * s, 42 * s), "BEITRETEN", _small))
-                        Status = Join(f.id.ToString()) == "ok" ? "" : "Beitreten ging nicht.";
+                    if (Btn(new Rect(o.x + inner.width - 200 * s, top + 7 * s, 190 * s, 42 * s), Txt.Join, _small))
+                        Status = Join(f.id.ToString()) == "ok" ? "" : Txt.JoinFailed.S;
                 }
-                else GUI.Label(new Rect(o.x + inner.width - 220 * s, top, 210 * s, 56 * s), "wartet nicht auf Mitspieler", _dimRightSmall);
+                else GUI.Label(new Rect(o.x + inner.width - 220 * s, top, 210 * s, 56 * s), Txt.NotHosting.S, _dimRightSmall);
             }
             GuiCompat.EndScrollView();
             y += listH + 24 * s;
-            GUI.Label(new Rect(x, y, w, 36 * s), "Oder den Code des Hosts einfügen:", _nameCopy);
+            GUI.Label(new Rect(x, y, w, 36 * s), Txt.PasteTitle.S, _nameCopy);
             y += 44 * s;
             GuiCompat.DrawTex(new Rect(x, y, w * 0.5f, 52 * s), _fieldBg);
             _code = GuiCompat.TextField(new Rect(x, y, w * 0.5f, 52 * s), _code, 20, _field);
-            if (Btn(new Rect(x + w * 0.52f, y, w * 0.23f, 52 * s), "EINFÜGEN", _small)) _code = PasteCode(GUIUtility.systemCopyBuffer);
-            if (Btn(new Rect(x + w * 0.77f, y, w * 0.23f, 52 * s), "VERBINDEN", _small)) Status = Join(_code) == "ok" ? "" : "Ungültiger Code.";
+            if (Btn(new Rect(x + w * 0.52f, y, w * 0.23f, 52 * s), Txt.Paste, _small)) _code = PasteCode(GUIUtility.systemCopyBuffer);
+            if (Btn(new Rect(x + w * 0.77f, y, w * 0.23f, 52 * s), Txt.Connect, _small)) Status = Join(_code) == "ok" ? "" : Txt.BadCode.S;
             y += 64 * s;
-            if (Status != "") GUI.Label(new Rect(x, y, w, 60 * s), Status, _text);
+            if (Status != "") GUI.Label(new Rect(x, y, w, 60 * s), Txt.Now(Status), _text);
         }
 
         private void DrawStatusLine()
         {
             string text = Plugin.Role == Role.Host
-                ? (Plugin.Net.Connected ? "Co-op: Freund verbunden" : "Co-op: kein Freund verbunden")
-                : !GuestPuppetSystem.Active && Status != "" ? "Co-op: " + Status
-                : (Plugin.Net.Connected ? "Co-op: verbunden" : "Co-op: Verbindung verloren, verbinde neu ...");
+                ? (Plugin.Net.Connected ? Txt.LineHostConnected.S : Txt.LineHostAlone.S)
+                : !GuestPuppetSystem.Active && Status != "" ? "Co-op: " + Txt.Now(Status)
+                : (Plugin.Net.Connected ? Txt.LineGuestConnected.S : Txt.LineGuestLost.S);
             GUI.Label(new Rect(12, 8, 280, 24), text, _label); // top left: free in the game's HUD
         }
     }

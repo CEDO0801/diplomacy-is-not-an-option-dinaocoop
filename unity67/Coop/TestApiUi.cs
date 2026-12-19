@@ -102,6 +102,7 @@ namespace DinaoCoop
                 case "uitext": return Text(a.Length > 1 ? string.Join(" ", a.Skip(1)) : "");
                 case "uinotes": return Notes();
                 case "uirec": return Rec(a);
+                case "lang": return Lang(a);
                 default: return null;
             }
         }
@@ -565,6 +566,25 @@ namespace DinaoCoop
                 if (arr.Count < 12) arr.Add(s.Length > 160 ? s.Substring(0, 160) : s);
             }
             return Ok(new JObject { ["active"] = n, ["hits"] = arr.Count, ["texts"] = arr });
+        }
+
+        /// <summary>0.4.4 test: the game's language as the mod reads it; "lang set <code start>" switches the game's locale
+        /// the way its options menu does (SelectedLocale + UpdateTables), not saved to the settings file. Works in menus.</summary>
+        private static string Lang(string[] a)
+        {
+            var locs = Unity.Localization.LocalizationSettings.Instance.m_AvailableLocales;
+            var codes = new JArray();
+            for (int i = 0; i < locs.Count; i++) codes.Add(locs[i].Identifier.Code);
+            if (a.Length > 2 && a[1] == "set")
+            {
+                int idx = -1;
+                for (int i = 0; i < locs.Count && idx < 0; i++) if (locs[i].Identifier.Code.StartsWith(a[2], StringComparison.OrdinalIgnoreCase)) idx = i;
+                if (idx < 0) return "{\"ok\":false,\"error\":\"no locale " + a[2] + "\"}";
+                Unity.Localization.LocalizationSettings.SelectedLocale = locs[idx];
+                UI.LocalizationStrings.UpdateTables(null);
+                Plugin.Write($"test api: game language set to {locs[idx].Identifier.Code}");
+            }
+            return Ok(new JObject { ["code"] = Loc.Code, ["german"] = Loc.German, ["locales"] = codes });
         }
 
         private static string Notes()

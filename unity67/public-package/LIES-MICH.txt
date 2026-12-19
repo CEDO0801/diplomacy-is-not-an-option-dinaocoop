@@ -38,6 +38,9 @@ zuerst deinstallieren.
 
 Zusammen spielen
 ----------------
+Das Co-op-Menü folgt der Spielsprache (Deutsch oder Englisch, bei jeder anderen Sprache
+Englisch). Unten stehen die deutschen Knopfnamen.
+
 Host: "CO-OP" > "SPIEL HOSTEN" > "WEITER ZUM SPIEL", dann Partie starten oder Spielstand
 laden. Im Endlosmodus die Zeit starten.
 

@@ -45,7 +45,7 @@ namespace DinaoCoop
         private static void Notice()
         {
             // 0.4.0: the third parameter is Il2CppSystem.Nullable<float>; a null through reflection is not one
-            try { UI.New.UIViewManager.ShowWarningMessage("Der Host entscheidet", false, new Il2CppSystem.Nullable<float>()); }
+            try { UI.New.UIViewManager.ShowWarningMessage(Txt.HostDecides.S, false, new Il2CppSystem.Nullable<float>()); }
             catch (Exception ex) { Log("notice: " + ex.Message); }
         }
 

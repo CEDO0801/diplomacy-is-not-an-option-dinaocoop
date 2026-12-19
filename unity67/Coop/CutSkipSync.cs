@@ -48,7 +48,7 @@ namespace DinaoCoop
                     if (now > _noticeAt)
                     {
                         _noticeAt = now + 3f;
-                        Notice("Nur der Host kann überspringen");
+                        Notice(Txt.OnlyHostSkip.S);
                         Log("guest skip blocked");
                     }
                     return false;
@@ -128,13 +128,13 @@ namespace DinaoCoop
             _retryText = null;
         }
 
-        private static void Blocked(string what)
+        private static void Blocked(L what, string logTag)
         {
             float now = UnityEngine.Time.realtimeSinceStartup;
             if (now <= _noticeAt) return;
             _noticeAt = now + 3f;
-            Notice("Nur der Host kann " + what);
-            Log("guest " + what + " blocked");
+            Notice(what.S);
+            Log("guest " + logTag + " blocked"); // log text as in 0.4.3
         }
 
         private static void SendState(CutScene inst)
@@ -209,7 +209,7 @@ namespace DinaoCoop
                 if (GuestP && !_fromHost)
                 {
                     _undoSpeed = isOn ? 1 : 2; // undo the click next frame (TickPatch): setting it inside the toggle's own callback did not stick
-                    Blocked("das Tempo ändern"); return false;
+                    Blocked(Txt.OnlyHostSpeed, "das Tempo ändern"); return false;
                 }
                 return true;
             }
@@ -277,10 +277,21 @@ namespace DinaoCoop
             try
             {
                 var t = inst._pauseText;
-                if (t != null) t.text = UI.LocalizationStrings.GetUIString(paused ? "cutscene_space_button_continue" : "cutscene_space_button_pause");
+                if (t != null) t.text = PauseText(paused);
             }
             catch (Exception ex) { Log("pause text: " + ex.Message); }
             return true;
+        }
+
+        /// <summary>0.4.4: the game reads these keys from its cut-scene table (CutScene.cs uses GetCutScenesString);
+        /// the UI table has no such key (0.4.3 showed "!!!KEY NOT FOUND!!!"). If the game text is missing: the mod's own.</summary>
+        private static string PauseText(bool paused)
+        {
+            string s = null;
+            try { s = UI.LocalizationStrings.GetCutScenesString(paused ? "cutscene_space_button_continue" : "cutscene_space_button_pause"); }
+            catch (Exception ex) { Log("pause text: " + ex.Message); }
+            if (string.IsNullOrWhiteSpace(s) || s.Contains("NOT FOUND")) s = (paused ? Txt.CutContinue : Txt.CutPause).S;
+            return s;
         }
 
         private static void FollowState()
@@ -307,7 +318,7 @@ namespace DinaoCoop
                     // speed stayed the same is the guest's own: set it back and show the notice here.
                     bool guestOwn = _followed && _hostFast == _seenHostFast;
                     t.isOn = _hostFast; Log("guest follows the host: speed " + (_hostFast ? "x1.5" : "x1") + (guestOwn ? " (guest click undone)" : ""));
-                    if (guestOwn) Blocked("das Tempo ändern");
+                    if (guestOwn) Blocked(Txt.OnlyHostSpeed, "das Tempo ändern");
                 }
                 _seenHostFast = _hostFast; _followed = true;
             }

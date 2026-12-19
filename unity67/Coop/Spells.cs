@@ -138,7 +138,7 @@ namespace DinaoCoop
         {
             if (!Pending) return;
             Pending = false;
-            try { UI.New.UIViewManager.ShowWarningMessage("Host: hier kann nicht gebaut werden", false, new Il2CppSystem.Nullable<float>()); }
+            try { UI.New.UIViewManager.ShowWarningMessage(Txt.HostCannotBuild.S, false, new Il2CppSystem.Nullable<float>()); }
             catch (Exception ex) { Plugin.Write($"notice: {ex.Message}"); }
         }
     }

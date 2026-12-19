@@ -235,7 +235,7 @@ namespace DinaoCoop
                 if (files == null)
                 {
                     Plugin.Write($"join: the host's save refused ({why}); nothing written, nothing loaded");
-                    CoopMenu.Status = "Spielstand vom Host abgelehnt (anderer Mod-Stand?).";
+                    CoopMenu.Status = Txt.SaveRefused.S;
                     return;
                 }
                 string dir = Join.ProfileDir();

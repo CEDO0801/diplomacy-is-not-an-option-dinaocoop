@@ -62,8 +62,8 @@ namespace DinaoCoop
             {
                 var il = map as Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase;
                 var cm = il?.TryCast<CampaignMap>();
-                if (cm != null) cm.ShowMessage("Koop", text);
-                else il?.TryCast<UI.CustomCampaignMap>()?.ShowMessage("Koop", text);
+                if (cm != null) cm.ShowMessage(Txt.MapTitle.S, text);
+                else il?.TryCast<UI.CustomCampaignMap>()?.ShowMessage(Txt.MapTitle.S, text);
             }
             catch (Exception ex) { Log("notice: " + (ex.InnerException ?? ex).Message); }
         }
@@ -76,7 +76,7 @@ namespace DinaoCoop
             private static bool Prefix(CampaignMap __instance)
             {
                 if (!Guest("campmap") || _fromHost) return true;
-                MapNotice(__instance, "Der Host wählt und startet die Mission.");
+                MapNotice(__instance, Txt.HostPicksMission.S);
                 Log("guest mission start blocked");
                 return false;
             }
@@ -103,7 +103,7 @@ namespace DinaoCoop
             private static bool Prefix(UI.CustomCampaignMap __instance)
             {
                 if (!Guest("campmap") || _fromHost) return true;
-                MapNotice(__instance, "Der Host wählt und startet die Mission.");
+                MapNotice(__instance, Txt.HostPicksMission.S);
                 Log("guest custom mission start blocked");
                 return false;
             }
@@ -117,7 +117,7 @@ namespace DinaoCoop
             private static bool Prefix()
             {
                 if (!Guest("campmap") || _fromHost) return true;
-                CoopMenu.Notice("Der Host w�hlt und startet die Challenge-Mission.");
+                CoopMenu.Notice(Txt.HostPicksChallenge.S);
                 Log("guest special mission start blocked");
                 return false;
             }
@@ -391,10 +391,10 @@ namespace DinaoCoop
             if (Now > _noticeAt)
             {
                 _noticeAt = Now + 3f;
-                UI.New.UIViewManager.ShowWarningMessage("Der Host entscheidet, wann es weitergeht", false, new Il2CppSystem.Nullable<float>());
+                UI.New.UIViewManager.ShowWarningMessage(Txt.HostDecidesNext.S, false, new Il2CppSystem.Nullable<float>());
                 // 0.4.1 #27: the game hides its warning line while the win screen is open (counter-run fui3), so the mod's own
                 // Co-op box (IMGUI, drawn over every canvas) shows the hint too; at most once per 3 s, it replaces, never stacks
-                CoopMenu.Notice("Der Host entscheidet, wann es weitergeht", 3f);
+                CoopMenu.Notice(Txt.HostDecidesNext.S, 3f);
                 Log("guest win notice shown (Co-op box)");
             }
             Log($"guest win-screen {how} (restart {restart}) waits for the host");

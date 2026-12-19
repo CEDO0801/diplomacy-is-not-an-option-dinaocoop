@@ -164,7 +164,7 @@ namespace DinaoCoop
         {
             if (_myName != null) return _myName;
             try { _myName = Steamworks.SteamFriends.GetPersonaName(); } catch { }
-            if (string.IsNullOrEmpty(_myName)) _myName = Plugin.Role == Role.Host ? "Host" : "Gast";
+            if (string.IsNullOrEmpty(_myName)) _myName = Plugin.Role == Role.Host ? "Host" : Txt.Guest.S;
             return _myName;
         }
 

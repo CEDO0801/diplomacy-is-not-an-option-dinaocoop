@@ -230,12 +230,12 @@ namespace DinaoCoop
                         // both players need the same mod version: other wire formats crash the guest
                         if ((string)msg["v"] != Plugin.Version)
                         {
-                            Plugin.Net.Send(Line(new JObject { ["t"] = "refuse", ["reason"] = $"Der Host hat Co-op-Mod {Plugin.Version}, du {(string)msg["v"] ?? "?"}. Bitte gleiche Version installieren." }));
+                            Plugin.Net.Send(Line(new JObject { ["t"] = "refuse", ["reason"] = Txt.Refused.De.Replace("{0}", Plugin.Version).Replace("{1}", (string)msg["v"] ?? "?"), ["hv"] = Plugin.Version, ["gv"] = (string)msg["v"] ?? "?" }));
                             Plugin.Write($"join refused: guest mod version {(string)msg["v"]}, mine {Plugin.Version}");
                         }
                         else Join.HostRequested = true;
                         break;
-                    case "refuse": CoopMenu.Status = (string)msg["reason"]; Plugin.Write("host refused: " + (string)msg["reason"]); break;
+                    case "refuse": CoopMenu.Status = Txt.RefuseText(msg); Plugin.Write("host refused: " + (string)msg["reason"]); break;
                     case "save": Join.Pending = msg; break;
                     case "winlose": GuestMirrorSystem.WinLose = msg; break;
                     case "hostsave": HostJoinSystem.GuestSaves.Enqueue((string)msg["name"]); break;

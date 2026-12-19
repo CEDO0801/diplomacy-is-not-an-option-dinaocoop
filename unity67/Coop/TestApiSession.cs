@@ -228,6 +228,7 @@ namespace DinaoCoop
                         o["dataTarget"] = CutScene._data.timelineAssetReference == null ? "no ref" : (CutScene._data.timelineAssetReference.Target == null ? "null" : "set");
                         o["panel"] = ci.controlPanel != null && ci.controlPanel.activeSelf;
                         o["incSpeed"] = ci._isIncreaseSpeed;
+                        o["pauseText"] = ci._pauseText == null ? "null" : ci._pauseText.text; // 0.4.4: KEY NOT FOUND check
                     }
                     catch (Exception ex) { o["diagErr"] = ex.GetBaseException().Message; }
                     o["paused"] = ci._isPaused;

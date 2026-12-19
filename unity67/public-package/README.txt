@@ -37,13 +37,14 @@ Close the game and run Uninstall.cmd. Uninstall before switching to another game
 
 Playing together
 ----------------
-The co-op menu is in German; the button names below are the ones on screen.
+The co-op menu follows the game language (German or English, English for any other
+language). The button names below are the English ones.
 
-Host: "CO-OP" > "SPIEL HOSTEN" > "WEITER ZUM SPIEL", then start a game or load a save.
+Host: "CO-OP" > "HOST GAME" > "CONTINUE TO GAME", then start a game or load a save.
 In endless mode, start the time.
 
-Guest: under "CO-OP" choose "BEITRETEN" next to the host, or enter the host's code with
-"EINFÜGEN" and "VERBINDEN". For a Steam invite, close the game on the guest's PC first.
+Guest: under "CO-OP" choose "JOIN" next to the host, or enter the host's code with
+"PASTE" and "CONNECT". For a Steam invite, close the game on the guest's PC first.
 
 - The game is saved on the host. To continue, the host loads and the guest joins again.
 - Both players can change speed and pause. In cutscenes both can pause; speed and

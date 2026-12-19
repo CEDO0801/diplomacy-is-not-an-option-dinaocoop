@@ -112,19 +112,22 @@ namespace DinaoCoop
         private static double Fresh() => _beatAt < 0 ? -1 : (Now - _beatAt) / 1000.0;
 
         /// <summary>Sync line: host-side send backlog, guest's last host data, guest's clock drift from the start.</summary>
-        public static string SyncText(out Color c)
+        public static string SyncText(out Color c, bool german = false)
         {
             bool host = Plugin.Role == Role.Host;
             double fresh = host ? _pFresh : Fresh(), drift = host ? _pDrift : _drift;
             double queue = host ? (Plugin.Net?.QueuedSeconds ?? 0) : _pQueue;
             c = new Color(0.45f, 0.85f, 0.4f);
             if (fresh < 0) { c = new Color(0.8f, 0.8f, 0.75f); return "Sync: ..."; }
-            if (fresh > 3) { c = new Color(0.9f, 0.4f, 0.3f); return $"Sync: Gast ohne Host-Daten seit {fresh:0} s"; }
-            if (queue > 1) { c = new Color(0.95f, 0.55f, 0.2f); return $"Sync: Host-Stau {queue:0.0} s"; }
+            bool de = german || Loc.German;
+            if (fresh > 3) { c = new Color(0.9f, 0.4f, 0.3f); return Fmt(Txt.SyncNoData, de, fresh); }
+            if (queue > 1) { c = new Color(0.95f, 0.55f, 0.2f); return Fmt(Txt.SyncBacklog, de, queue); }
             double ms = Math.Abs(drift) * 1000;
-            if (ms > 1000) { c = new Color(0.95f, 0.55f, 0.2f); return $"Sync: Gast {ms / 1000:0.0} s hinter dem Host"; }
-            return $"Sync: gleich (Gast {ms:0} ms hinter dem Host)";
+            if (ms > 1000) { c = new Color(0.95f, 0.55f, 0.2f); return Fmt(Txt.SyncBehind, de, ms / 1000); }
+            return Fmt(Txt.SyncEqual, de, ms);
         }
+
+        private static string Fmt(L t, bool de, params object[] a) => string.Format(System.Globalization.CultureInfo.InvariantCulture, de ? t.De : t.En, a);
 
         private void Update()
         {
@@ -161,7 +164,7 @@ namespace DinaoCoop
                     _nextLog = now + 15000;
                     Minute(out var avg, out var max);
                     Plugin.Write($"rtt {Rtt:0} ms (last {LastRtt:0}, minute avg {avg:0} max {max:0}, spikes {Spikes}, drops {Drops}), up {UpKBs:0.0} down {DownKBs:0.0} KB/s, " +
-                        $"mine [{string.Join(",", Mine)}] theirs [{string.Join(",", Theirs)}], {SyncText(out _)} (drift {(Plugin.Role == Role.Host ? _pDrift : _drift):0.00})");
+                        $"mine [{string.Join(",", Mine)}] theirs [{string.Join(",", Theirs)}], {SyncText(out _, true)} (drift {(Plugin.Role == Role.Host ? _pDrift : _drift):0.00})");
                     if (Plugin.Role == Role.Host) Plugin.Write("traffic " + Traffic.Report(false));
                 }
             }
@@ -174,8 +177,8 @@ namespace DinaoCoop
         public static string Text(out Color c)
         {
             c = new Color(0.45f, 0.85f, 0.4f);
-            if (Rtt < 0 || Now - _lastAnswer > 4000) { c = new Color(0.9f, 0.4f, 0.3f); return Rtt < 0 ? "..." : "keine Antwort"; }
-            if (Rtt >= 250) { c = new Color(0.95f, 0.55f, 0.2f); return $"{Rtt:0} ms langsam"; }
+            if (Rtt < 0 || Now - _lastAnswer > 4000) { c = new Color(0.9f, 0.4f, 0.3f); return Rtt < 0 ? "..." : Txt.NoAnswer.S; }
+            if (Rtt >= 250) { c = new Color(0.95f, 0.55f, 0.2f); return Txt.MsSlow.F(Rtt); }
             if (Rtt >= 120) c = new Color(0.95f, 0.8f, 0.3f);
             return $"{Rtt:0} ms";
         }
@@ -186,14 +189,14 @@ namespace DinaoCoop
             Minute(out var avg, out var max);
             var l = new List<string>
             {
-                avg < 0 ? "Minute: ..." : $"Minute: Schnitt {avg:0} ms, höchste {max:0} ms",
-                $"Spitzen über 250 ms: {Spikes}   Abbrüche: {Drops}",
-                $"Daten: hoch {UpKBs:0.0} KB/s, runter {DownKBs:0.0} KB/s",
+                avg < 0 ? "Minute: ..." : Txt.Minute.F(avg, max),
+                Txt.Spikes.F(Spikes, Drops),
+                Txt.Data.F(UpKBs, DownKBs),
             };
             return l;
         }
 
-        private static readonly string[] ActNames = { "Bauen", "Ausb.", "Zauber", "Pings" };
+        private static string[] ActNames => new[] { Txt.ActBuild.S, Txt.ActTrain.S, Txt.ActSpells.S, Txt.ActPings.S };
 
         /// <summary>One table row: name on the left, four numbers in fixed columns.</summary>
         private void ActRow(float x, float y, float w, string name, string[] cells, GUIStyle left, GUIStyle mid)
@@ -252,10 +255,10 @@ namespace DinaoCoop
                 GuiCompat.DrawTex(new Rect(x, y, w, Mode == 2 ? 214 : 70), _bg);
                 GUI.Label(new Rect(x + 10, y + 4, w - 20, 22), "Co-op", _head);
                 string me = PartnerView.MyName() + (Plugin.Role == Role.Host ? " (Host)" : "");
-                string other = (_partner == "" ? (Plugin.Role == Role.Host ? "Gast" : "Host") : _partner) + (Plugin.Role == Role.Host ? "" : " (Host)");
+                string other = (_partner == "" ? (Plugin.Role == Role.Host ? Txt.Guest.S : "Host") : _partner) + (Plugin.Role == Role.Host ? "" : " (Host)");
                 var plain = new Color(0.9f, 0.88f, 0.8f);
                 _row.normal.textColor = plain;
-                GUI.Label(new Rect(x + 10, y + 26, w - 20, 20), me + "  (du)", _row);
+                GUI.Label(new Rect(x + 10, y + 26, w - 20, 20), me + Txt.YouTag.S, _row);
                 var t = Text(out var c);
                 _row.normal.textColor = c; _right.normal.textColor = c;
                 GUI.Label(new Rect(x + 10, y + 46, w - 20, 20), other, _row);
@@ -266,10 +269,10 @@ namespace DinaoCoop
                 foreach (var line in Details()) { GUI.Label(new Rect(x + 10, yy, w - 20, 18), line, _small); yy += 18; }
                 yy += 4;
                 _small.normal.textColor = _mid.normal.textColor = new Color(0.95f, 0.8f, 0.45f);
-                ActRow(x, yy, w, "Wer hat was", ActNames, _small, _mid); yy += 18;
+                ActRow(x, yy, w, Txt.WhoDidWhat.S, ActNames, _small, _mid); yy += 18;
                 _small.normal.textColor = _mid.normal.textColor = plain;
-                ActRow(x, yy, w, "du", Cells(Mine), _small, _mid); yy += 18;
-                ActRow(x, yy, w, _partner == "" ? "Partner" : _partner, Cells(Theirs), _small, _mid); yy += 22;
+                ActRow(x, yy, w, Txt.You.S, Cells(Mine), _small, _mid); yy += 18;
+                ActRow(x, yy, w, _partner == "" ? Txt.Partner.S : _partner, Cells(Theirs), _small, _mid); yy += 22;
                 var st = SyncText(out var sc);
                 _small.normal.textColor = sc;
                 GUI.Label(new Rect(x + 10, yy, w - 20, 18), st, _small);
