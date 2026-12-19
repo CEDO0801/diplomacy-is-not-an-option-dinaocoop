@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Offline Il2CppInterop generation from the game's managed DLLs (stock Cpp2IL cannot read this game's metadata version). -->
+  <!-- Build: dotnet build -c Release -o out   (references point into the package's files folder) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net6.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>disable</Nullable>
+    <DebugType>none</DebugType>
+    <BepCore Condition="'$(BepCore)' == ''">..\..\..\files\BepInEx\core</BepCore>
+    <BepDotnet Condition="'$(BepDotnet)' == ''">..\..\..\files\dotnet</BepDotnet>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(BepCore)\Il2CppInterop.Generator.dll" />
+    <Reference Include="$(BepCore)\Il2CppInterop.Common.dll" />
+    <Reference Include="$(BepCore)\AsmResolver.dll" />
+    <Reference Include="$(BepCore)\AsmResolver.DotNet.dll" />
+    <Reference Include="$(BepCore)\AsmResolver.PE.dll" />
+    <Reference Include="$(BepCore)\AsmResolver.PE.File.dll" />
+    <Reference Include="$(BepCore)\Iced.dll" />
+    <Reference Include="$(BepCore)\Mono.Cecil.dll" />
+    <Reference Include="$(BepDotnet)\Microsoft.Extensions.Logging.Abstractions.dll" />
+  </ItemGroup>
+</Project>

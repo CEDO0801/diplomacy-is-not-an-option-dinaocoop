@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Build file of the patched Il2CppInterop.Runtime.dll in files\BepInEx\core.
+       Same settings as the build of the shipped DLL; the paths of the build machine were replaced by two properties:
+         Il2CppInteropSrc = folder of the Il2CppInterop source at commit dbda1cb353b0f4253345dc45136d170b9e50a5a0,
+                            with Il2CppInterop.Runtime\IL2CPP.cs replaced by the IL2CPP.cs in this folder
+         PackageFiles     = the "files" folder of this package
+       Example: dotnet build -c Release -p:Il2CppInteropSrc=C:\src\Il2CppInterop -p:PackageFiles=..\..\files -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>Il2CppInterop.Runtime</AssemblyName>
+    <RootNamespace>Il2CppInterop.Runtime</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <Version>1.5.3</Version>
+    <InformationalVersion>1.5.3+dbda1cb353b0f4253345dc45136d170b9e50a5a0-u67patch</InformationalVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DebugType>embedded</DebugType>
+    <NoWarn>$(NoWarn);1591;CS8600;CS8601;CS8602;CS8603;CS8604;CS8618;CS8625</NoWarn>
+    <PackageFiles Condition="'$(PackageFiles)' == ''">..\..\files</PackageFiles>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Il2CppInteropSrc)/Il2CppInterop.Runtime/**/*.cs" Exclude="$(Il2CppInteropSrc)/Il2CppInterop.Runtime/obj/**;$(Il2CppInteropSrc)/Il2CppInterop.Runtime/bin/**" />
+    <Compile Include="Class_29_3.cs" />
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute"><_Parameter1>Il2CppInterop.HarmonySupport</_Parameter1></AssemblyAttribute>
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Il2Cppmscorlib"><HintPath>$(Il2CppInteropSrc)/Il2CppInterop.Runtime/Libs/Il2Cppmscorlib.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Il2CppInterop.Common"><HintPath>$(PackageFiles)/BepInEx/core/Il2CppInterop.Common.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Iced"><HintPath>$(PackageFiles)/BepInEx/core/Iced.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.Extensions.Logging.Abstractions"><HintPath>$(PackageFiles)/dotnet/Microsoft.Extensions.Logging.Abstractions.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

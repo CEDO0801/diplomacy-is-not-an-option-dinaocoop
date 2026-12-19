@@ -1,0 +1,15 @@
+# Public package (0.4.3, Unity 6.7)
+
+Sources for `DinaoCoop-0.4.3-Unity6.7-public.zip`. Unlike the private package, it contains no
+`BepInEx\interop` and no `BepInEx\unity-libs`. The installer makes them offline on the player's PC
+from the player's own game files.
+
+- `install.ps1`, `*.cmd`: installer and uninstaller (German/English). Needs .NET Framework 4.7.2.
+- `LIES-MICH.txt`, `README.txt`: player readme, German and English.
+- `LICENSES\`: licence texts and `THIRD-PARTY-NOTICES.txt`.
+- `tools-src\`: source of the three interop tools (InteropGen, fixptr, fixlayout).
+- `cpp2il\`: how the bundled Cpp2IL is built, package list, licence download sums.
+- `build_pkg.py`: assembles the package from the private 0.4.3 package plus the parts above.
+
+Tested on game build 27491647 with fresh copies: install 152/152 interop files equal to the tested set,
+co-op runs 8/0, 22/0 (map 1304636778) and 6/0 (map -105), uninstall leaves the game folder as before.
