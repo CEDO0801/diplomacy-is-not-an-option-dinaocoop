@@ -224,19 +224,25 @@ namespace DinaoCoop
             // cutscene scene) the CutScene UI kept getting OnUiUpdate with a destroyed director: about 3000
             // NullReferenceExceptions in PlayableDirector.get_time per run. Without a live director the original can do nothing
             // but throw, so it is skipped (Unity null check: a destroyed director compares equal to null).
-            private static bool Prefix(CutScene __instance)
+            private static bool Prefix(CutScene __instance, out int __state)
             {
+                __state = -1;
                 try
                 {
-                    if (__instance._playableDirector != null) return true;
+                    if (__instance._playableDirector != null)
+                    {
+                        if (Guest) { GuestLock(__instance); __state = Paused(__instance) ? 1 : 0; }
+                        return true;
+                    }
                     if (!_deadLogged) { _deadLogged = true; Log("cutscene update skipped: director gone (scene unloaded)"); }
                     return false;
                 }
                 catch (Exception) { return true; }
             }
 
-            private static void Postfix(CutScene __instance)
+            private static void Postfix(CutScene __instance, int __state)
             {
+                if (__state >= 0) GuestPauseKey(__instance, __state == 1);
                 if (_undoSpeed != 0)
                 {
                     try { SpeedToggle(__instance)?.SetIsOnWithoutNotify(_undoSpeed == 2); } catch (Exception) { }
@@ -326,9 +332,60 @@ namespace DinaoCoop
             finally { _fromHost = false; }
         }
 
+        // ---- 0.4.5 B2/B5 (owner playtest 0.4.3): the game's own keys reach Skip/TogglePause inside OnUiUpdate without
+        // passing SkipPatch/PausePatch (IL2CPP, the calls do not go through the patched entry). The guest skipped the
+        // start cutscene and the outro by holding Escape and paused locally with Space. Now, from OnUiUpdate (which is
+        // reached, UIUpdater calls it):
+        // - skip: the cutscene's own "not skippable" flag (CutScene._data.skipBlocked, a copy per shown cutscene) is set on
+        //   the guest. The game then ignores the Escape hold and Skip() itself does nothing. The host's skip lifts it again.
+        // - pause: a local toggle by the game's Space key is undone in the same frame and sent to the host as a wish.
+        private static bool _lockSet;
+        private static int _lockLogs;
+        private static void GuestLock(CutScene inst)
+        {
+            if (!Features.On("skiplock")) return;
+            var d = CutScene._data;
+            if (!d.skipBlocked)
+            {
+                d.skipBlocked = true; CutScene._data = d; _lockSet = true;
+                try { if (inst._skipButton != null) inst._skipButton.interactable = false; } catch (Exception) { }
+                if (_lockLogs++ < 20) Log("guest skip lock set");
+            }
+            bool esc = false;
+            try { esc = DNO.Input.PlayerDevices.GetKey(UnityEngine.KeyCode.Escape); } catch (Exception) { }
+            if (!esc) return;
+            float now = UnityEngine.Time.realtimeSinceStartup;
+            if (now <= _noticeAt) return;
+            _noticeAt = now + 3f;
+            Notice(Txt.OnlyHostSkip.S);
+            Log("guest skip blocked (key)");
+        }
+
+        private static void GuestPauseKey(CutScene inst, bool before)
+        {
+            if (!GuestP || _fromHost || !Features.On("skiplock")) return;
+            try
+            {
+                if (Paused(inst) == before) return;
+                _fromHost = true;
+                try { SetPaused(inst, before); } finally { _fromHost = false; }
+                Log("guest pause key: local toggle undone");
+                GuestWish(inst);
+            }
+            catch (Exception ex) { Log("guest pause key: " + (ex.InnerException ?? ex).Message); }
+        }
+
+        private static void Unlock()
+        {
+            if (!_lockSet) return;
+            _lockSet = false;
+            try { var d = CutScene._data; d.skipBlocked = false; CutScene._data = d; } catch (Exception ex) { Log("unlock: " + ex.Message); }
+        }
+
         private static void SkipNow(string why)
         {
             _fromHost = true;
+            Unlock();
             try { CutScene.Skip(); Log("guest skipped: " + why); }
             catch (Exception ex) { Log("guest skip failed: " + (ex.InnerException ?? ex).Message); }
             finally { _fromHost = false; }
@@ -339,6 +396,7 @@ namespace DinaoCoop
         {
             FollowState();
             RetryNotice();
+            if (_lockSet && !InPlay()) _lockSet = false; // the next cutscene brings its own flag
             // z14w (ANALYSE-canvasgroup): no skip before the mod's ShowWithContent (InPlay is true already while it loads)
             bool starting = CampaignFlow.StartNotShown;
             while (Incoming.TryDequeue(out var m))

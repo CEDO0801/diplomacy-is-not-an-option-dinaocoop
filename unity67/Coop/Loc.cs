@@ -137,6 +137,16 @@ namespace DinaoCoop
         public static readonly L CutContinue = new L("WEITER", "CONTINUE");
         public static readonly L HostCannotBuild = new L("Host: hier kann nicht gebaut werden", "Host: cannot build here");
 
+        // 0.4.5 (owner playtest 0.4.3)
+        public static readonly L OnlyHostStarts = new L("Nur der Host kann eine Mission starten", "Only the host can start a mission");
+        public static readonly L HostWentToMenu = new L("Der Host ist ins Hauptmenü gegangen.", "The host went to the main menu.");
+        public static readonly L Kicked = new L("Der Host hat dich aus dem Spiel entfernt.", "The host removed you from the game.");
+        public static readonly L Kick = new L("ENTFERNEN", "KICK");
+        public static readonly L KickedGuest = new L("{0} wurde entfernt.", "{0} was removed.");
+        public static readonly L PlayingWith = new L("Mitspieler: {0}", "Playing with: {0}");
+        public static readonly L HostIs = new L("Host: {0}", "Host: {0}");
+        public static readonly L CodeHint = new L("Code hier eingeben", "Type the code here");
+
         // F10 connection list
         public static readonly L You = new L("du", "you");
         public static readonly L YouTag = new L("  (du)", "  (you)");

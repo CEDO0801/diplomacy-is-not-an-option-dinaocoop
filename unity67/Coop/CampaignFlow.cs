@@ -109,6 +109,49 @@ namespace DinaoCoop
             }
         }
 
+        // 0.4.5 B3 (owner playtest 0.4.3): the real clicks (mission flag -> details window -> difficulty -> perks window ->
+        // start) reached StartCampaignGame without MapStartPatch (IL2CPP: the game's delegates call it past the patched
+        // entry); the guest started mission 1 alone. Blocked earlier (difficulty choice, the details window stays readable)
+        // and at the end of every path that starts a new game (MainMenu.StartNewGame: campaign, custom map, challenge,
+        // sandbox, tutorial). The guest's own join loads a save (SavedGames.LoadGame) and is not touched.
+        [HarmonyPatch(typeof(CampaignMap), "SelectDifficulty")]
+        private static class MapDifficultyPatch
+        {
+            private static bool Prefix(CampaignMap __instance)
+            {
+                if (!Guest("campmap") || _fromHost) return true;
+                MapNotice(__instance, Txt.OnlyHostStarts.S);
+                Log("guest mission start blocked (difficulty)");
+                return false;
+            }
+        }
+
+        [HarmonyPatch(typeof(UI.CustomCampaignMap), "SelectDifficulty")]
+        private static class CustomMapDifficultyPatch
+        {
+            private static bool Prefix(UI.CustomCampaignMap __instance)
+            {
+                if (!Guest("campmap") || _fromHost) return true;
+                MapNotice(__instance, Txt.OnlyHostStarts.S);
+                Log("guest custom mission start blocked (difficulty)");
+                return false;
+            }
+        }
+
+        [HarmonyPatch(typeof(UI.MainMenuScripts.MainMenu), "StartNewGame")]
+        private static class NewGamePatch
+        {
+            private static bool Prefix()
+            {
+                if (!Guest("campmap") || _fromHost) return true;
+                var map = Map();
+                if (map != null) MapNotice(map, Txt.OnlyHostStarts.S);
+                else CoopMenu.Notice(Txt.OnlyHostStarts.S);
+                Log("guest mission start blocked (new game)");
+                return false;
+            }
+        }
+
         // 0.4.3 (owner 2026-12-18): challenge maps (Special Missions, MissionType.Block) like the campaign: only the host
         // starts one; the guest follows into the host's game (save join) and sees its start cutscene (cplay)
         [HarmonyPatch(typeof(UI.MainMenuScripts.SpecialMissionsPanel), "StartMission")]
