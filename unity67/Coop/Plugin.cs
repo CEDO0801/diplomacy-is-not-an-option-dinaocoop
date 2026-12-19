@@ -181,6 +181,7 @@ namespace DinaoCoop
             SteamHostId = 0;
             Join.Pending = null;
             Join.ExpectReload = false;
+            Peer.Reset();
             CoopMenu.ResetGuestState();
         }
 
@@ -285,6 +286,8 @@ namespace DinaoCoop
             catch (Exception ex) { Guard.Report("Runner", ex); }
             try { if (Plugin.Role != Role.Off && Plugin.Net != null) MenuDrain(); }
             catch (Exception ex) { Guard.Report("MenuDrain", ex); }
+            try { Peer.Tick(); Peer.KickTick(); }
+            catch (Exception ex) { Guard.Report("Peer", ex); }
         }
 
         /// <summary>0.4.0: the Driver slots only run in the game world (Hook needs UIInputHandler), so in the main menu

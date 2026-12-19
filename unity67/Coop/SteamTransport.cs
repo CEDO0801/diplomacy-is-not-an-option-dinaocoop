@@ -292,6 +292,7 @@ namespace DinaoCoop
 
         private void SetPeer(SteamNetworkingIdentity who)
         {
+            if (_barred.Count > 0 && _barred.Contains(who.GetSteamID().m_SteamID)) return; // 0.4.5: removed by the host
             _peer = who;
             _peerId = Sim ? _peerId : who.GetSteamID().m_SteamID;
             _hasPeer = true;
@@ -468,6 +469,11 @@ namespace DinaoCoop
 
         private void OnRequest(SteamNetworkingIdentity who, ulong whoId)
         {
+            if (_isHost && _barred.Contains(whoId))
+            {
+                if (_barredLogs++ < 5) Plugin.Write("steam transport: session request of the removed guest ignored");
+                return;
+            }
             if (_isHost && (!_hasPeer || whoId == _peerId || !Connected))
             {
                 bool fresh = !_hasPeer || whoId != _peerId || !Connected;
@@ -631,6 +637,26 @@ namespace DinaoCoop
             if (_pinned == IntPtr.Zero) _pinned = Marshal.AllocHGlobal(4);
             Marshal.WriteInt32(_pinned, value);
             return _pinned;
+        }
+
+        // 0.4.5 W1: guests the host removed; kept for this transport (= until hosting stops)
+        private readonly HashSet<ulong> _barred = new HashSet<ulong>();
+        private int _barredLogs;
+        internal int BarredCount => _barred.Count;
+
+        public override void Kick()
+        {
+            if (!_isHost || !_hasPeer) return;
+            _barred.Add(_peerId);
+            if (Sim) SimCloses++;
+            else SteamNetworkingMessages.CloseSessionWithUser(ref _peer);
+            _hasPeer = false;
+            _lastReceive = -100f;
+            _outbox.Clear();
+            _outboxBytes = 0;
+            _partial.Clear();
+            PeerProtocol = -1;
+            Plugin.Write("steam transport: guest removed, its session closed and barred until hosting stops");
         }
 
         public override void Close()

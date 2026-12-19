@@ -535,8 +535,8 @@ namespace DinaoCoop
             }
             bool other = Plugin.Net.Connected && OtherBuildSeen;
             string line = other ? OtherBuild : Plugin.Role == Role.Host
-                ? (Plugin.Net.Connected ? Txt.MenuHostConnected.S : Txt.HostWaiting.S)
-                : (Plugin.Net.Connected ? Txt.GuestConnected.S : ConnectError != "" ? Txt.Now(ConnectError) : Txt.Connecting.S);
+                ? (Plugin.Net.Connected ? Named(Txt.MenuNamedConnected, Txt.MenuHostConnected) : Txt.HostWaiting.S)
+                : (Plugin.Net.Connected ? Named(Txt.GuestConnectedTo, Txt.GuestConnected) : ConnectError != "" ? Txt.Now(ConnectError) : Txt.Connecting.S);
             if (Plugin.Role == Role.Guest && !Plugin.Net.Connected && ConnectError != "") Drawn.Add("error:" + Txt.Now(ConnectError));
             if (other) Drawn.Add("error:" + OtherBuild);
             var st = _nameWrap;
@@ -596,8 +596,19 @@ namespace DinaoCoop
             bool conn = Plugin.Net.Connected;
             bool otherHost = conn && OtherBuildSeen;
             var st = conn && !otherHost ? _textGreen : _textGold;
-            GUI.Label(new Rect(x, y, w, 40 * s), otherHost ? OtherBuild : conn ? Txt.FriendConnected.S : Txt.HostWaiting.S, st);
+            GUI.Label(new Rect(x, y, conn ? w * 0.62f : w, 40 * s), otherHost ? OtherBuild : conn ? Named(Txt.NamedConnected, Txt.FriendConnected) : Txt.HostWaiting.S, st);
             if (otherHost && Event.current.type == EventType.Repaint) Drawn.Add("error:" + OtherBuild);
+            // 0.4.5 W1: remove the guest; the first click asks, the second (within 4 s) kicks
+            if (conn)
+            {
+                bool ask = UnityEngine.Time.realtimeSinceStartup < _kickAskUntil;
+                if (Btn(new Rect(x + w * 0.64f, y - 4 * s, w * 0.36f, 48 * s), ask ? Txt.KickConfirm : Txt.Kick, _small))
+                {
+                    if (!ask) _kickAskUntil = UnityEngine.Time.realtimeSinceStartup + 4f;
+                    else { _kickAskUntil = 0f; Peer.Kick(); }
+                }
+                if (Event.current.type == EventType.Repaint) Drawn.Add(ask ? "kick:ask" : "kick:button");
+            }
             y += 50 * s;
             GUI.Label(new Rect(x, y, w, 70 * s), Txt.HostThen.S, _text);
             y += 84 * s;
@@ -658,7 +669,7 @@ namespace DinaoCoop
                 // z14z N2: connected, but the host's keepalive carries another protocol: its parts would be dropped
                 bool other = conn && OtherBuildSeen;
                 var st = conn && !other ? _textGreen : _textGold;
-                GUI.Label(new Rect(x, y, w, 80 * s), other ? OtherBuild : conn ? Txt.GuestConnected.S : err ? Txt.Now(ConnectError) : Txt.Connecting.S, st);
+                GUI.Label(new Rect(x, y, w, 80 * s), other ? OtherBuild : conn ? Named(Txt.GuestConnectedTo, Txt.GuestConnected) : err ? Txt.Now(ConnectError) : Txt.Connecting.S, st);
                 if (other && Event.current.type == EventType.Repaint) Drawn.Add("error:" + OtherBuild);
                 if (err)
                 {
@@ -720,10 +731,18 @@ namespace DinaoCoop
         private void DrawStatusLine()
         {
             string text = Plugin.Role == Role.Host
-                ? (Plugin.Net.Connected ? Txt.LineHostConnected.S : Txt.LineHostAlone.S)
+                ? (Plugin.Net.Connected ? Named(Txt.LineNamedConnected, Txt.LineHostConnected) : Txt.LineHostAlone.S)
                 : !GuestPuppetSystem.Active && Status != "" ? "Co-op: " + Txt.Now(Status)
-                : (Plugin.Net.Connected ? Txt.LineGuestConnected.S : Txt.LineGuestLost.S);
-            GUI.Label(new Rect(12, 8, 280, 24), text, _label); // top left: free in the game's HUD
+                : (Plugin.Net.Connected ? Named(Txt.LineGuestOf, Txt.LineGuestConnected) : Txt.LineGuestLost.S);
+            GUI.Label(new Rect(12, 8, 440, 24), text, _label); // top left: free in the game's HUD
         }
+
+        // 0.4.5 W1/W2: the text with the other player's name, the old text while the name is unknown
+        private static string Named(L withName, L without)
+        {
+            string n = Peer.Name;
+            return n == "" ? without.S : withName.F(n);
+        }
+        private static float _kickAskUntil;
     }
 }

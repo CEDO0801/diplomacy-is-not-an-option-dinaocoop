@@ -143,8 +143,12 @@ namespace DinaoCoop
         public static readonly L Kicked = new L("Der Host hat dich aus dem Spiel entfernt.", "The host removed you from the game.");
         public static readonly L Kick = new L("ENTFERNEN", "KICK");
         public static readonly L KickedGuest = new L("{0} wurde entfernt.", "{0} was removed.");
-        public static readonly L PlayingWith = new L("Mitspieler: {0}", "Playing with: {0}");
-        public static readonly L HostIs = new L("Host: {0}", "Host: {0}");
+        public static readonly L KickConfirm = new L("WIRKLICH ENTFERNEN?", "REALLY KICK?");
+        public static readonly L NamedConnected = new L("{0} ist verbunden.", "{0} is connected.");
+        public static readonly L MenuNamedConnected = new L("{0} ist verbunden. Starte oder lade ein Spiel.", "{0} is connected. Start or load a game.");
+        public static readonly L LineNamedConnected = new L("Co-op: {0} verbunden", "Co-op: {0} connected");
+        public static readonly L GuestConnectedTo = new L("Verbunden mit {0}. Warte auf das Spiel des Hosts ...", "Connected to {0}. Waiting for the host's game ...");
+        public static readonly L LineGuestOf = new L("Co-op: Spiel von {0}", "Co-op: {0}'s game");
         public static readonly L CodeHint = new L("Code hier eingeben", "Type the code here");
 
         // F10 connection list

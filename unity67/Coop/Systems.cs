@@ -222,6 +222,8 @@ namespace DinaoCoop
                         Plugin.Write("the guest left its game");
                         break;
                     case "research": ResearchSync.Incoming.Enqueue(msg); break;
+                    case "who": Peer.Received(msg); break; // 0.4.5 W1/W2
+                    case "kick": Peer.KickPending = true; break;
                     case "rwin": ResearchWindowSync.Received(msg); break;
                     case "cpause": CutSkipSync.PauseWish(msg); break; // z15h: the guest's cutscene pause
                     case "sel": SelectionHandoff.Incoming.Enqueue(msg); break;

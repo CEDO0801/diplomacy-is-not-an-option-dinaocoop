@@ -189,6 +189,13 @@ namespace DinaoCoop
             }
         }
 
+        /// <summary>0.4.5 W1: host drops the guest (local TCP: the connection only; the guest stops its own transport
+        /// on "kick"). SteamTransport also bars the account until hosting stops.</summary>
+        public virtual void Kick()
+        {
+            try { _client?.Close(); } catch { }
+        }
+
         public virtual void Close()
         {
             _closed = true;
