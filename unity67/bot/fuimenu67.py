@@ -112,7 +112,7 @@ res(23, "version line on the page", ("Co-op " + label) in tx)
 host_txt = "Du spielst das Spiel, dein Freund steuert dieselbe Siedlung mit. Verbindung über Steam, kein Port-Freischalten nötig."
 res(20, "host section (not connected): 'Spiel hosten', explanation, SPIEL HOSTEN button", "Spiel hosten" in tx and host_txt in tx and "SPIEL HOSTEN" in btn,
     f"explanation {host_txt in tx}, button {'SPIEL HOSTEN' in btn}")
-need = ["Beitreten", "Steam-Freunde, die gerade DINAO spielen. Wer hostet, steht oben.", "Oder den Code des Hosts einfügen:"]
+need = ["Beitreten", "Steam-Freunde, die gerade DINAO spielen. Wer hostet, steht oben.", "Code des Hosts eingeben oder einfügen:"]
 miss = [x for x in need if x not in tx]
 bmiss = [x for x in ("AKTUALISIEREN", "EINFÜGEN", "VERBINDEN", "ZURÜCK") if x not in btn]
 res(21, "join section (not connected): friend list text, AKTUALISIEREN, code field, EINFÜGEN, VERBINDEN", not miss and not bmiss,

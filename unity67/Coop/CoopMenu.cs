@@ -774,7 +774,9 @@ namespace DinaoCoop
             CodeRectGui = codeRect; CodeRectFrame = UnityEngine.Time.frameCount;
             bool codeFocus = GuiCompat.FieldFocused(CodeFieldId);
             // 0.4.5 W3: a visible frame (brighter while focused), so the field reads as a field
-            GuiCompat.DrawTex(new Rect(codeRect.x - 2 * s, codeRect.y - 2 * s, codeRect.width + 4 * s, codeRect.height + 4 * s), codeFocus ? _btnH : _btnA);
+            // (the first 0.4.5 screenshots showed no frame at 720p: 2*s was ~1 px and _btnA renders almost black)
+            float fb = Mathf.Max(2f, 3f * s);
+            GuiCompat.DrawTex(new Rect(codeRect.x - fb, codeRect.y - fb, codeRect.width + 2 * fb, codeRect.height + 2 * fb), codeFocus ? _btnH : _btnN);
             GuiCompat.DrawTex(codeRect, _fieldBg);
             bool submit = false;
             if (Features.On("codefield")) _code = GuiCompat.CodeField(codeRect, _code, 20, _field, PasteCode, out submit, CodeFieldId);

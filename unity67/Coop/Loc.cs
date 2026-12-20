@@ -119,7 +119,7 @@ namespace DinaoCoop
         public static readonly L Join = new L("BEITRETEN", "JOIN");
         public static readonly L JoinFailed = new L("Beitreten ging nicht.", "Could not join.");
         public static readonly L NotHosting = new L("wartet nicht auf Mitspieler", "not hosting");
-        public static readonly L PasteTitle = new L("Oder den Code des Hosts einfügen:", "Or paste the host's code:");
+        public static readonly L PasteTitle = new L("Code des Hosts eingeben oder einfügen:", "Type or paste the host's code:");
         public static readonly L Paste = new L("EINFÜGEN", "PASTE");
         public static readonly L Connect = new L("VERBINDEN", "CONNECT");
         public static readonly L BadCode = new L("Ungültiger Code.", "Invalid code.");
