@@ -244,7 +244,7 @@ namespace DinaoCoop
                     _right = GuiCompat.Make(_row, alignment: TextAnchor.UpperRight);
                     _small = GuiCompat.Make(GUI.skin.label, fontSize: 12, clipping: TextClipping.Clip);
                     _mid = GuiCompat.Make(_small, alignment: TextAnchor.UpperCenter);
-                    _bg = new Texture2D(1, 1); _bg.SetPixel(0, 0, new Color(0.1f, 0.08f, 0.06f, 0.75f)); _bg.Apply();
+                    _bg = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave }; _bg.SetPixel(0, 0, new Color(0.1f, 0.08f, 0.06f, 0.75f)); _bg.Apply();
                 }
                 float w = Mode == 2 ? 300 : 250, x = Screen.width - w - 12, y = 12;
                 // playtest 0.3.7 #14: top right covered the game's notifications; sit right of the resource bar

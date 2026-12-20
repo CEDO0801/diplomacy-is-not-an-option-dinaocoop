@@ -436,6 +436,9 @@ if "code" in STAGES:
     time.sleep(0.8)
     c1 = call(b, "rcode")
     res("W3", "click into the field focuses it", c1.get("focused") is True, f"focused {c1.get('focused')} clicks {c0.get('clicks')} -> {c1.get('clicks')}")
+    dr1 = str(call(b, "uimenu").get("drawn", ""))
+    res("W3", "field background and focus frame textures alive (not unloaded)", "code:tex-ok" in dr and "code:tex-ok" in dr1 and "code:tex-gone" not in dr + dr1,
+        f"empty ok {'code:tex-ok' in dr} focused ok {'code:tex-ok' in dr1} gone {'code:tex-gone' in dr + dr1}")
     call(b, "rtype 1234567")
     time.sleep(2.0)
     c2 = call(b, "rcode")

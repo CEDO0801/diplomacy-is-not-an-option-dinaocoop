@@ -56,7 +56,8 @@ namespace DinaoCoop
                     Log($"DrawTex GL: UI/Default {(_uiShader != null)}, Internal-Colored {(_colShader != null)}");
                 }
                 IntPtr key = tex.Pointer;
-                if (!_texMats.TryGetValue(key, out Material m) || m == null)
+                if (_texMats.TryGetValue(key, out Material m) && m != null && _uiShader != null && m.mainTexture != tex) m.mainTexture = tex; // pointer reused
+                if (m == null)
                 {
                     Color pc = Color.white;
                     if (_uiShader != null) { m = new Material(_uiShader) { hideFlags = HideFlags.HideAndDontSave }; m.mainTexture = tex; }

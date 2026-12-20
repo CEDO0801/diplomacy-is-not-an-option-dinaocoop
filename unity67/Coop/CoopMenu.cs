@@ -355,7 +355,9 @@ namespace DinaoCoop
         public static string Buttons() => _buttons;
         public static string TrafficReport(string arg) => Traffic.Report(arg.Trim() == "reset");
 
-        private static Texture2D Tex(Color c) { var t = new Texture2D(1, 1); t.SetPixel(0, 0, c); t.Apply(); return t; }
+        // 0.4.5 W3: HideAndDontSave, else a scene change unloads the textures that were not drawn yet (the code field's
+        // background and focus frame were destroyed and drew nothing, 0.4.5 dll6 diagnostic run)
+        private static Texture2D Tex(Color c) { var t = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave }; t.SetPixel(0, 0, c); t.Apply(); return t; }
 
         /// <summary>The game's own serif font if one is loaded (logged once), else Unity's default.</summary>
         private static Font GameFont()
@@ -396,7 +398,9 @@ namespace DinaoCoop
         private void Styles()
         {
             float s = Mathf.Clamp(Screen.height / 1080f, 0.6f, 2f);
-            if (_box != null && Mathf.Approximately(s, _scale)) return;
+            // a destroyed texture (Unity-null) also rebuilds everything
+            if (_box != null && Mathf.Approximately(s, _scale) && _btnN != null && _btnH != null && _btnA != null && _fieldBg != null
+                && _listBg != null && _rowBg != null && _panelBg != null && _cream != null && _nBg != null && _nGold != null) return;
             _scale = s;
             var font = GameFont();
             var cream = new Color(0.96f, 0.91f, 0.82f);
@@ -748,6 +752,7 @@ namespace DinaoCoop
             float fb = Mathf.Max(2f, 3f * s);
             GuiCompat.DrawTex(new Rect(codeRect.x - fb, codeRect.y - fb, codeRect.width + 2 * fb, codeRect.height + 2 * fb), codeFocus ? _btnH : _btnN);
             GuiCompat.DrawTex(codeRect, _fieldBg);
+            if (Event.current.type == EventType.Repaint) Drawn.Add(_fieldBg != null && (codeFocus ? _btnH : _btnN) != null ? "code:tex-ok" : "code:tex-gone");
             var inner = new Rect(0, 0, w - 16 * s - 24, Mathf.Max(listH - 20 * s, list.Count * 62 * s));
             var listRect = new Rect(x + 8 * s, y + 8 * s, w - 16 * s, listH - 16 * s);
             _scrollJoin = GuiCompat.BeginScrollView(listRect, _scrollJoin, inner, _btnN);
