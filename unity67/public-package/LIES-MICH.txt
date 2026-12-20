@@ -1,4 +1,4 @@
-DinaoCoop 0.4.3 - Koop-Mod für Diplomacy is Not an Option
+DinaoCoop 0.4.5 - Koop-Mod für Diplomacy is Not an Option
 (English: README.txt)
 
 Zwei Spieler spielen dieselbe Partie in derselben Burg.
@@ -10,7 +10,7 @@ Beide Spieler brauchen das Spiel auf Steam. Das Paket enthält keine Spieldateie
 Voraussetzungen
 ---------------
 - Steam-Vollversion, Spiel-Build 27491647, ohne Beta. Der Installer prüft das.
-- Beide Spieler brauchen Mod-Version 0.4.3.
+- Beide Spieler brauchen Mod-Version 0.4.5.
 - .NET Framework 4.7.2 oder neuer (in Windows 10 und 11 enthalten).
 
 
@@ -25,7 +25,7 @@ Installation
    Spielstände bleiben unberührt.
    Findet er das Spiel nicht:
      powershell -ExecutionPolicy Bypass -File install.ps1 -Game "<Spielordner>"
-4. Spiel über Steam starten. Im Hauptmenü steht rechts "CO-OP" und 0.4.3.
+4. Spiel über Steam starten. Im Hauptmenü steht rechts "CO-OP" und 0.4.5.
 
 Log des Installers: BepInEx\DinaoCoop-install.log im Spielordner.
 
@@ -44,13 +44,16 @@ Englisch). Unten stehen die deutschen Knopfnamen.
 Host: "CO-OP" > "SPIEL HOSTEN" > "WEITER ZUM SPIEL", dann Partie starten oder Spielstand
 laden. Im Endlosmodus die Zeit starten.
 
-Gast: unter "CO-OP" beim Host "BEITRETEN" wählen, oder den Code des Hosts mit "EINFÜGEN"
-und "VERBINDEN" eingeben. Für eine Steam-Einladung das Spiel beim Gast vorher schließen.
+Gast: unter "CO-OP" beim Host "BEITRETEN" wählen, oder den Code des Hosts ins Feld tippen
+oder mit "EINFÜGEN" einfügen und "VERBINDEN" drücken. Für eine Steam-Einladung das Spiel beim Gast vorher schließen.
 
+- Host und Gast sehen den Steam-Namen des anderen. Der Host kann den Gast mit
+  "ENTFERNEN" aus dem Spiel nehmen.
 - Gespeichert wird beim Host. Zum Weiterspielen lädt der Host, der Gast tritt wieder bei.
 - Tempo und Pause können beide ändern. In Zwischensequenzen können beide pausieren,
   Tempo und Überspringen liegen beim Host.
-- Kampagnen-Entscheidungen und Challenge-Missionen startet der Host.
+- Missionen, Kampagnen-Entscheidungen und Challenge-Missionen startet der Host. Geht der
+  Host ins Hauptmenü, kommt der Gast mit.
 - Öffnet der Gast das Forschungsfenster, pausiert das Spiel für beide.
 
 
@@ -58,8 +61,6 @@ Bekannte Fehler
 ---------------
 - Sandbox: Eine Farm, die der Gast setzt, kommt manchmal nicht beim Host an. Dann noch
   einmal setzen.
-- Erste Kampagnenmission: Ein Linksklick des Hosts auf dem Siegbildschirm startet das
-  Outro. Der Gast kann es nicht allein überspringen.
 
 Fehler melden: bei beiden Spielern BepInEx\dinao_coop.log und BepInEx\LogOutput.log vor
 dem nächsten Start sichern und beilegen.

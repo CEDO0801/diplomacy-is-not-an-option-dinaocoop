@@ -12,19 +12,19 @@ need their own copy of the game. Please do not send bug reports for a modded gam
 
 - Windows and the Steam version of the game (app 1272320), full version, no beta branch.
 - **Game build 27491647 only.** The installer checks it. After a game update the mod needs a new version.
-- Both players need the same mod version (0.4.3 and 0.4.4 do not play together).
+- Both players need the same mod version (0.4.4 and 0.4.5 do not play together).
 - The Fog of War DLC is not needed.
 
 ### Install
 
 1. Close the game. In Steam under Properties > Betas choose "None" and wait for the update.
-2. Download `DinaoCoop-0.4.4-Unity6.7-public.zip` from the Releases page and unpack it outside the game folder.
+2. Download `DinaoCoop-0.4.5-Unity6.7-public.zip` from the Releases page and unpack it outside the game folder.
 3. Double-click `Install.cmd` (German: `Installieren.cmd`). It needs .NET Framework 4.7.2 or newer (included in
    Windows 10 and 11). The first run takes one to three minutes and needs no internet. Old mod files are moved to
    `_vor-coop-0.4.0` in the game folder, `BepInEx\plugins` is replaced (back up other mods first), save games
    are not touched. If the game is not found:
    `powershell -ExecutionPolicy Bypass -File install.ps1 -Game "<game dir>"`
-4. Start the game through Steam. The main menu shows "CO-OP" and 0.4.4 on the right.
+4. Start the game through Steam. The main menu shows "CO-OP" and 0.4.5 on the right.
 
 The co-op menu follows the game language: German or English (English for any other language).
 
@@ -37,17 +37,18 @@ before the first 0.4.x install. Uninstall before switching to another game versi
 
 - Host: "CO-OP" > "HOST GAME" > "CONTINUE TO GAME", then start a game or load a save. In endless mode start
   the time.
-- Guest: "CO-OP", then "JOIN" next to the host. Or paste the host's code with "PASTE" and "CONNECT".
+- Guest: "CO-OP", then "JOIN" next to the host. Or type or paste the host's code and press "CONNECT".
   For a Steam invite, close the game on the guest's PC first.
+- Host and guest see each other's Steam name. The host can remove the guest with "KICK".
 - The game is saved on the host. To continue, the host loads and the guest joins again.
 - Both players can change speed and pause. In cutscenes both can pause; speed and skipping stay with the host.
-- The host makes campaign choices and starts challenge missions; the guest follows.
+- The host starts missions, makes campaign choices and starts challenge missions; the guest follows, also back to
+  the main menu.
 - When the guest opens the research window, the game pauses for both.
 
 ### Known issues
 
 - Sandbox: a farm placed by the guest sometimes does not reach the host. Place it again.
-- First campaign mission: a left click by the host on the victory screen starts the outro.
 
 For a bug report, keep `BepInEx\dinao_coop.log` and `BepInEx\LogOutput.log` of both players before the next start.
 
@@ -63,7 +64,7 @@ For a bug report, keep `BepInEx\dinao_coop.log` and `BepInEx\LogOutput.log` of b
 
 | Folder | Version | Game | Loader |
 |---|---|---|---|
-| `unity67/` | 0.4.4 (current) | build 27491647, Unity 6000.7.0f1, IL2CPP | BepInEx 6 IL2CPP (be.793), patched Il2CppInterop.Runtime |
+| `unity67/` | 0.4.5 (current) | build 27491647, Unity 6000.7.0f1, IL2CPP | BepInEx 6 IL2CPP (be.793), patched Il2CppInterop.Runtime |
 | `mono-0.3/` | 0.3.10 (frozen) | build 26811847, Unity 2021.3, Mono | BepInEx 5.4.21 + HarmonyX |
 
 - `unity67/Coop/`: the mod (`DinaoCoop.dll`).

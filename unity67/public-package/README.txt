@@ -1,4 +1,4 @@
-DinaoCoop 0.4.3 - co-op mod for Diplomacy is Not an Option
+DinaoCoop 0.4.5 - co-op mod for Diplomacy is Not an Option
 (Deutsch: LIES-MICH.txt)
 
 Two players play the same game in the same castle.
@@ -10,7 +10,7 @@ Both players need the game on Steam. This package contains no game files.
 Requirements
 ------------
 - Steam full version, game build 27491647, no beta branch. The installer checks this.
-- Both players need mod version 0.4.3.
+- Both players need mod version 0.4.5.
 - .NET Framework 4.7.2 or newer (included in Windows 10 and 11).
 
 
@@ -25,7 +25,7 @@ Install
    Save games are not touched.
    If it cannot find the game:
      powershell -ExecutionPolicy Bypass -File install.ps1 -Game "<game folder>"
-4. Start the game through Steam. The main menu shows "CO-OP" and 0.4.3 on the right.
+4. Start the game through Steam. The main menu shows "CO-OP" and 0.4.5 on the right.
 
 Installer log: BepInEx\DinaoCoop-install.log in the game folder.
 
@@ -43,21 +43,21 @@ language). The button names below are the English ones.
 Host: "CO-OP" > "HOST GAME" > "CONTINUE TO GAME", then start a game or load a save.
 In endless mode, start the time.
 
-Guest: under "CO-OP" choose "JOIN" next to the host, or enter the host's code with
-"PASTE" and "CONNECT". For a Steam invite, close the game on the guest's PC first.
+Guest: under "CO-OP" choose "JOIN" next to the host, or type the host's code into
+the field (or use "PASTE") and press "CONNECT". For a Steam invite, close the game on the guest's PC first.
 
+- Host and guest see each other's Steam name. The host can remove the guest with "KICK".
 - The game is saved on the host. To continue, the host loads and the guest joins again.
 - Both players can change speed and pause. In cutscenes both can pause; speed and
   skipping stay with the host.
-- Campaign decisions and challenge missions are started by the host.
+- Missions, campaign decisions and challenge missions are started by the host. When the
+  host goes to the main menu, the guest follows.
 - When the guest opens the research window, the game pauses for both.
 
 
 Known issues
 ------------
 - Sandbox: a farm placed by the guest sometimes does not reach the host. Place it again.
-- First campaign mission: a left click by the host on the victory screen starts the
-  outro. The guest cannot skip it alone.
 
 Bug reports: both players keep BepInEx\dinao_coop.log and BepInEx\LogOutput.log before
 the next start and attach them.
