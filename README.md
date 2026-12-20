@@ -104,7 +104,9 @@ built as described in `third_party/Il2CppInterop/README.md`.
 The bots drive two game copies through the probe plugin (default port 47811). They expect a local test kit that
 is not part of this repository. Test-only code in the mod needs `DINAO_COOP_TESTMODE=1`.
 
-All 43 challenge missions pass the bot tests on game build 27491647.
+Played on two PCs over Steam. On game build 27491647 all 43 challenge missions pass the bot tests, and the
+0.4.5 bot tests pass in German and English: joining with the code field, player names, kick, campaign map,
+cutscenes, victory screen, following the host to the main menu, town hall upgrade, saving and loading.
 
 ## Licence
 
