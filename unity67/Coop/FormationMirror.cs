@@ -24,7 +24,7 @@ namespace DinaoCoop
         public FormationMirror(IntPtr p) : base(p) { }
 
         public static readonly ConcurrentQueue<JObject> Incoming = new ConcurrentQueue<JObject>();
-        // the prefab query needs no IncludePrefab: Prefab is named in it (Entities rule, im Spiel nicht geprüft)
+        // the prefab query needs no IncludePrefab: Prefab is named in it (Entities rule)
         // made on first use: Ecs.RO<T> needs the loaded type list (Register runs in Plugin.Load, before it)
         private static Ecs.Query _views, _prefabs;
         private static IntPtr _world;

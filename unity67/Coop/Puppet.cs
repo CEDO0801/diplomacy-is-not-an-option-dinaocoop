@@ -320,7 +320,7 @@ namespace DinaoCoop
             Traffic.Frames++;
 
             // 0.4.0: no chunk iteration (GetComponentTypeHandle is generic): one raw read per component and entity.
-            // Cost per unit about 6-15 native calls; the "host snapshot ... ms/frame" log line measures it (nicht geprüft).
+            // Cost per unit about 6-15 native calls; the "host snapshot ... ms/frame" log line measures it.
             var tiAT = Ecs.Ti<MmAnimationPropertyType>(); var tiAM = Ecs.Ti<MmAnimationPropertyTime>(); var tiAL = Ecs.Ti<MmAnimationPropertyLoop>();
             var tiH = Ecs.Ti<Health>(); var tiLT = Ecs.Ti<LocalTransform>(); var tiO = Ecs.Ti<ObjectId>();
             {
