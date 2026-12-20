@@ -546,6 +546,10 @@ namespace DinaoCoop
         {
             float s = _scale, w = 340 * s, x = Screen.width - w - 24, y = Screen.height * 0.36f;
             float h = Plugin.Role == Role.Off ? 64 * s : 120 * s;
+            string line = Plugin.Role == Role.Off ? "" : MenuLine();
+            // 0.4.5: a long line (refusal, other build, connect error) gets more rows instead of being cut off
+            float extra = Plugin.Role == Role.Off ? 0f : Mathf.Max(0f, MenuLineRows(line, w - 24 * s) - 2) * 27 * s;
+            h += extra;
             GuiCompat.DrawTex(new Rect(x, y, w, h), _panelBg);
             GUI.Label(new Rect(x, y + h + 4 * s, w, 24 * s), "Co-op " + Plugin.Label, _dimRightSmall);
             Drawn.Add("version:" + Plugin.Label);
@@ -561,15 +565,31 @@ namespace DinaoCoop
             }
             bool other = Plugin.Net.Connected && OtherBuildSeen;
             bool refused = Plugin.Role == Role.Guest && Refused != "";
-            string line = refused ? Txt.Now(Refused) : other ? OtherBuild : Plugin.Role == Role.Host
-                ? (Plugin.Net.Connected ? Named(Txt.MenuNamedConnected, Txt.MenuHostConnected) : Txt.HostWaiting.S)
-                : (Plugin.Net.Connected ? Named(Txt.GuestConnectedTo, Txt.GuestConnected) : ConnectError != "" ? Txt.Now(ConnectError) : Txt.Connecting.S);
             if (Plugin.Role == Role.Guest && !Plugin.Net.Connected && ConnectError != "") Drawn.Add("error:" + Txt.Now(ConnectError));
             if (other) Drawn.Add("error:" + OtherBuild);
             if (refused) Drawn.Add("error:" + line);
-            var st = _nameWrap;
-            GUI.Label(new Rect(x + 12 * s, y + 8 * s, w - 24 * s, 54 * s), line, st);
-            if (Btn(new Rect(x + 10 * s, y + 66 * s, w - 20 * s, 44 * s), Txt.CoopPageButton, _small)) OpenPage();
+            if (extra > 0f) Drawn.Add("menubox-rows:" + (2 + Mathf.RoundToInt(extra / (27 * s))));
+            GUI.Label(new Rect(x + 12 * s, y + 8 * s, w - 24 * s, 54 * s + extra), line, _nameWrap);
+            if (Btn(new Rect(x + 10 * s, y + 66 * s + extra, w - 20 * s, 44 * s), Txt.CoopPageButton, _small)) OpenPage();
+        }
+
+        private string MenuLine()
+        {
+            bool other = Plugin.Net.Connected && OtherBuildSeen;
+            bool refused = Plugin.Role == Role.Guest && Refused != "";
+            return refused ? Txt.Now(Refused) : other ? OtherBuild : Plugin.Role == Role.Host
+                ? (Plugin.Net.Connected ? Named(Txt.MenuNamedConnected, Txt.MenuHostConnected) : Txt.HostWaiting.S)
+                : (Plugin.Net.Connected ? Named(Txt.GuestConnectedTo, Txt.GuestConnected) : ConnectError != "" ? Txt.Now(ConnectError) : Txt.Connecting.S);
+        }
+
+        /// <summary>Rows the wrapped line needs in the menu box (2 fit by default, at most 6). IMGUI has no CalcHeight
+        /// under IL2CPP here: estimate from the one-line width, else from the length.</summary>
+        private int MenuLineRows(string line, float width)
+        {
+            if (string.IsNullOrEmpty(line) || width <= 0f) return 2;
+            float one = GuiCompat.CalcSize(_nameWrap, line).x;
+            int rows = one > 0f ? Mathf.CeilToInt(one / (width * 0.9f)) : Mathf.CeilToInt(line.Length / 34f);
+            return Mathf.Clamp(rows, 2, 6);
         }
 
         private void DrawPage()

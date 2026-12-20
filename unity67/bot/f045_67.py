@@ -12,6 +12,7 @@ Mutation runs: -OffB skiplock (B2/B5 red), -OffB campmap (B3 red), -OffA hostmen
 (B4 red), -OffB codefield (W3 red), -OffB refusebox (refusal box red), -OffA hostkeyskip (B2 control red). Names are never printed: rpeer returns lengths and a short hash only.
 Test copies only."""
 import os
+import re
 import sys
 import time
 
@@ -154,6 +155,9 @@ if "refuse" in STAGES:
     want = T("Der Host hat Co-op-Mod", "The host has co-op mod")
     dr = str(call(b, "uimenu").get("drawn", ""))
     res("R", "guest menu box shows the refusal, not 'connected, waiting'", ("error:" + want) in dr, dr[:300])
+    # first 0.4.5 screenshot: the refusal (3 rows in EN, more in DE) was cut off in the 2-row box
+    rows = [int(r) for r in re.findall(r"menubox-rows:(\d+)", dr)]
+    res("R", "menu box grows for the long refusal (3+ rows)", bool(rows) and max(rows) >= 3, f"rows {rows}")
     shot(b, "guest-refused-menubox")
     call(b, "coopui openjoin")
     time.sleep(1.5)
