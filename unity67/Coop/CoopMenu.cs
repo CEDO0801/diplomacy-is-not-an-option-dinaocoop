@@ -741,6 +741,13 @@ namespace DinaoCoop
             list.Sort((a, b) => (_hosting.ContainsKey(b.id) ? 1 : 0) - (_hosting.ContainsKey(a.id) ? 1 : 0));
             float listH = 230 * s;
             GuiCompat.DrawTex(new Rect(x, y, w, listH), _listBg);
+            // 0.4.5 W3: the code field frame and background are drawn here, before the friend list's scroll view.
+            // Drawn right after EndScrollView (dll5) they did not show up in the screenshots, the buttons did.
+            var codeRect = new Rect(x, y + listH + 24 * s + 44 * s, w * 0.5f, 52 * s);
+            bool codeFocus = GuiCompat.FieldFocused(CodeFieldId);
+            float fb = Mathf.Max(2f, 3f * s);
+            GuiCompat.DrawTex(new Rect(codeRect.x - fb, codeRect.y - fb, codeRect.width + 2 * fb, codeRect.height + 2 * fb), codeFocus ? _btnH : _btnN);
+            GuiCompat.DrawTex(codeRect, _fieldBg);
             var inner = new Rect(0, 0, w - 16 * s - 24, Mathf.Max(listH - 20 * s, list.Count * 62 * s));
             var listRect = new Rect(x + 8 * s, y + 8 * s, w - 16 * s, listH - 16 * s);
             _scrollJoin = GuiCompat.BeginScrollView(listRect, _scrollJoin, inner, _btnN);
@@ -770,14 +777,7 @@ namespace DinaoCoop
             y += listH + 24 * s;
             GUI.Label(new Rect(x, y, w, 36 * s), Txt.PasteTitle.S, _nameCopy);
             y += 44 * s;
-            var codeRect = new Rect(x, y, w * 0.5f, 52 * s);
             CodeRectGui = codeRect; CodeRectFrame = UnityEngine.Time.frameCount;
-            bool codeFocus = GuiCompat.FieldFocused(CodeFieldId);
-            // 0.4.5 W3: a visible frame (brighter while focused), so the field reads as a field
-            // (the first 0.4.5 screenshots showed no frame at 720p: 2*s was ~1 px and _btnA renders almost black)
-            float fb = Mathf.Max(2f, 3f * s);
-            GuiCompat.DrawTex(new Rect(codeRect.x - fb, codeRect.y - fb, codeRect.width + 2 * fb, codeRect.height + 2 * fb), codeFocus ? _btnH : _btnN);
-            GuiCompat.DrawTex(codeRect, _fieldBg);
             bool submit = false;
             if (Features.On("codefield")) _code = GuiCompat.CodeField(codeRect, _code, 20, _field, PasteCode, out submit, CodeFieldId);
             else _code = GuiCompat.TextField(codeRect, _code, 20, _field); // mutation runs: the 0.4.3 field
