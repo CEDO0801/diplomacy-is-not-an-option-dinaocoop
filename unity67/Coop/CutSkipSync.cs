@@ -62,9 +62,21 @@ namespace DinaoCoop
             private static void Postfix(bool __state)
             {
                 if (!__state) return;
-                try { Plugin.Net.Send(Replay.Line(new JObject { ["t"] = "cskip", ["m"] = MissionId() })); Log($"host skipped, sent (mission {MissionId()})"); }
-                catch (Exception ex) { Log("host send: " + ex.Message); }
+                SendHostSkip("call");
             }
+        }
+
+        // 0.4.5 (f045 pair run 2026-12-20): the host's Escape hold reaches Skip inside OnUiUpdate without SkipPatch (same
+        // IL2CPP bypass as the guest's, CutScene.cs: if (_holdTimer > _skipHoldTime) Skip()). The guest, now locked, then
+        // stayed in the cutscene. TickPatch sees the hold on the host and sends the skip here.
+        private static float _skipSentAt = -100f;
+        private static void SendHostSkip(string how)
+        {
+            float now = UnityEngine.Time.realtimeSinceStartup;
+            if (now - _skipSentAt < 2f) return;
+            _skipSentAt = now;
+            try { Plugin.Net.Send(Replay.Line(new JObject { ["t"] = "cskip", ["m"] = MissionId() })); Log($"host skipped ({how}), sent (mission {MissionId()})"); }
+            catch (Exception ex) { Log("host send: " + ex.Message); }
         }
 
         // ---- pause and speed (feature "cutpause", owner decision 2026-12-07: the host decides; 2026-12-18: both pause) ----
@@ -232,6 +244,8 @@ namespace DinaoCoop
                     if (__instance._playableDirector != null)
                     {
                         if (Guest) { GuestLock(__instance); __state = Paused(__instance) ? 1 : 0; }
+                        else if (Host && Features.On("hostkeyskip") && InPlay() && !Blocked() && DNO.Input.PlayerDevices.GetKey(UnityEngine.KeyCode.Escape)
+                            && __instance._holdTimer + UnityEngine.Time.unscaledDeltaTime > __instance._skipHoldTime) __state = 2; // Skip() runs in this call
                         return true;
                     }
                     if (!_deadLogged) { _deadLogged = true; Log("cutscene update skipped: director gone (scene unloaded)"); }
@@ -242,7 +256,8 @@ namespace DinaoCoop
 
             private static void Postfix(CutScene __instance, int __state)
             {
-                if (__state >= 0) GuestPauseKey(__instance, __state == 1);
+                if (__state == 2) SendHostSkip("key");
+                else if (__state >= 0) GuestPauseKey(__instance, __state == 1);
                 if (_undoSpeed != 0)
                 {
                     try { SpeedToggle(__instance)?.SetIsOnWithoutNotify(_undoSpeed == 2); } catch (Exception) { }
