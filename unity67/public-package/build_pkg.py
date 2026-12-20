@@ -75,8 +75,10 @@ def copy_text(src, dst):
     b = open(src, "rb").read()
     if b.startswith(BOM):
         b = b[3:]
-    b = b.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
     ext = os.path.splitext(dst)[1].lower()
+    b = b.replace(b"\r\n", b"\n")
+    if ext not in (".txt", ".md"):
+        b = b.replace(b"\n", b"\r\n")  # .ps1/.cmd CRLF; readmes stay LF (as in the 0.4.3 public.2 package)
     if ext in (".ps1", ".txt", ".md"):
         b = BOM + b
     open(dst, "wb").write(b)
