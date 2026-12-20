@@ -9,7 +9,7 @@ Stages (comma list): names, refuse (last before a new join), map, cut, win, menu
 code (copy B without role: -RoleB off); hall (a save with a town hall: B4).
 Mission: "<stages>@<mission id>" (default: first campaign mission with a start cutscene). DINAO_LANG=de|en.
 Mutation runs: -OffB skiplock (B2/B5 red), -OffB campmap (B3 red), -OffA hostmenu (B6 red), -OffB helperclean
-(B4 red), -OffB codefield (W3 red), -OffB refusebox (refusal box red). Names are never printed: rpeer returns lengths and a short hash only.
+(B4 red), -OffB codefield (W3 red), -OffB refusebox (refusal box red), -OffA hostkeyskip (B2 control red). Names are never printed: rpeer returns lengths and a short hash only.
 Test copies only."""
 import os
 import sys
@@ -180,16 +180,28 @@ if "map" in STAGES:
     m = Mark()
     b0 = buttons(b)
     show("guest map buttons:", b0)
+    # the studio ads overlay (first map visit) lies over the flags: close it like a player would
+    ads = [x for x in b0 if x["interactable"] and "StudioAds/CloseButton" in x["path"]]
+    if ads:
+        click(b, ads[0]["x"], ads[0]["y"])
+        time.sleep(1.5)
+        b0 = buttons(b)
+        show("guest map buttons after closing the studio ads:", b0)
     flags = [x for x in b0 if x["interactable"] and ("flag" in x["path"].lower() or "mission" in x["path"].lower())]
     print("flag candidates:", [(x["path"][-50:], round(x["x"]), round(x["y"])) for x in flags[:8]], flush=True)
     res("B3", "mission flags found on the guest's map (setup)", bool(flags), f"{len(b0)} buttons on screen")
     if flags:
         f = flags[0]
-        click(b, f["x"], f["y"])
-        time.sleep(2.5)
-        b1 = buttons(b)
         old = {(x["path"], round(x["x"]), round(x["y"])) for x in b0}
-        new = [x for x in b1 if (x["path"], round(x["x"]), round(x["y"])) not in old]
+        new = []
+        for _try in range(3):  # a click during a map tween can be lost; a player clicks again
+            click(b, f["x"], f["y"])
+            time.sleep(2.5)
+            b1 = buttons(b)
+            new = [x for x in b1 if (x["path"], round(x["x"]), round(x["y"])) not in old]
+            if new:
+                break
+            print("flag click: no window yet, click again", flush=True)
         show("guest new buttons after the flag click:", new)
         diff = [x for x in new if x["interactable"] and "difficult" in x["path"].lower()] or [x for x in new if x["interactable"]]
         res("B3", "flag click opens the mission window on the guest (real click)", bool(new), f"{len(new)} new buttons")
@@ -244,6 +256,7 @@ if any(s in STAGES for s in ("cut", "win", "menu")):
         res("B2", "guest Space: host pauses, both paused (host decides)", bool(both), f"host {paused(a)} guest {paused(b)}")
         res("B2", "guest Space: no local-only pause (log)", bool(m.wait("B", r"cutskip: guest pause key: local toggle undone|guest pause wish", 3))
             or bool(m.since("A", r"guest pause wish applied")), " | ".join(m.since("B", r"cutskip:")[:2]))
+        time.sleep(1.2)  # the guest's pause wish is debounced (0.3 s); a player does not tap twice that fast either
         tap(b, "Space")
         until(lambda: paused(a) is False and paused(b) is False, 6, 0.4)
         res("B2", "guest Space again: both play", paused(a) is False and paused(b) is False, f"host {paused(a)} guest {paused(b)}")
@@ -442,7 +455,8 @@ if "code" in STAGES:
         m = Mark()
         tap(b, "Enter")
         time.sleep(2)
-        ent = m.since("B", r"co-op page: code field Enter")
+        # before co-op starts dinao_coop.log is not open yet: the line is only in the BepInEx log
+        ent = m.since("B", r"co-op page: code field Enter") or m.since("B", r"co-op page: code field Enter", "out")
         sb_ = ss(b)
         res("W3", f"Enter joins like the button: '{S_BAD}' for a bad code", bool(ent) and sb_.get("status") == S_BAD and sb_.get("role") == "Off",
             f"{' | '.join(ent[:1])} status '{sb_.get('status')}' role {sb_.get('role')}")
