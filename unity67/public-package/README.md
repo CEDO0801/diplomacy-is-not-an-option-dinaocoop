@@ -11,5 +11,5 @@ from the player's own game files.
 - `cpp2il\`: how the bundled Cpp2IL is built, package list, licence download sums.
 - `build_pkg.py`: assembles the package from the private 0.4.5 package plus the parts above.
 
-Tested on game build 27491647 with fresh copies: install 152/152 interop files equal to the tested set,
-co-op runs 8/0, 22/0 (map 1304636778) and 6/0 (map -105), uninstall leaves the game folder as before.
+Tested on game build 27491647 with fresh game copies: the installer creates the same 152 interop files as the
+tested set, the game loads the mod and the co-op bot runs pass. Uninstall leaves the game folder as before.
