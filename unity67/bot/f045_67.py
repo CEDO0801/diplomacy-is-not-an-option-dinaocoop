@@ -5,11 +5,11 @@ rtype); UI buttons are found on screen (rbuttons) and clicked at their centre. O
 mission, end it, go to the menu) still use the probe; they are not under test.
 Run: run-fpair-rel.ps1 -Bot f045_67.py -Save '' -BotArg "<stages>" [-Pair 2] [-RoleB off for "code"]
      -Save 'City of Joy, mission start' for "hall".
-Stages (comma list): names, map, cut, win, menu, kick (start in the main menu, guest connected);
+Stages (comma list): names, refuse (last before a new join), map, cut, win, menu, kick (start in the main menu, guest connected);
 code (copy B without role: -RoleB off); hall (a save with a town hall: B4).
 Mission: "<stages>@<mission id>" (default: first campaign mission with a start cutscene). DINAO_LANG=de|en.
 Mutation runs: -OffB skiplock (B2/B5 red), -OffB campmap (B3 red), -OffA hostmenu (B6 red), -OffB helperclean
-(B4 red), -OffB codefield (W3 red). Names are never printed: rpeer returns lengths and a short hash only.
+(B4 red), -OffB codefield (W3 red), -OffB refusebox (refusal box red). Names are never printed: rpeer returns lengths and a short hash only.
 Test copies only."""
 import os
 import sys
@@ -142,6 +142,26 @@ if "names" in STAGES:
     res("W2", "guest menu panel: host name shown", pb2.get("inNamed") is True, f"inNamed {pb2.get('inNamed')}")
     shot(b, "guest-menu-hostname")
 
+# ------------------------------------------------------------------ refuse: version refusal shown in the menu box (orchestrator 2026-12-20)
+if "refuse" in STAGES:
+    m = Mark()
+    call(b, "coopui close")
+    time.sleep(1)
+    print("guest join request with another version:", call(b, "sessjoinv 0.0.0-test"))
+    got = m.wait("B", r"host refused:", 15)
+    res("R", "host refuses the other version (setup)", bool(got) and bool(m.since("A", r"join refused: guest mod version 0\.0\.0-test")))
+    time.sleep(1.5)
+    want = T("Der Host hat Co-op-Mod", "The host has co-op mod")
+    dr = str(call(b, "uimenu").get("drawn", ""))
+    res("R", "guest menu box shows the refusal, not 'connected, waiting'", ("error:" + want) in dr, dr[:300])
+    shot(b, "guest-refused-menubox")
+    call(b, "coopui openjoin")
+    time.sleep(1.5)
+    dr = str(call(b, "uimenu").get("drawn", ""))
+    res("R", "guest join page shows the refusal", ("error:" + want) in dr, dr[:300])
+    shot(b, "guest-refused-joinpage")
+    call(b, "coopui close")
+
 # ------------------------------------------------------------------ map: B3 guest clicks a mission and a difficulty
 camp = []
 M = None
@@ -198,7 +218,7 @@ if "map" in STAGES:
 # ------------------------------------------------------------------ cut: B2 guest holds Escape / presses Space in the start cutscene
 if any(s in STAGES for s in ("cut", "win", "menu")):
     print(f"host mapstart {M}:", call(a, f"mapstart {M}"))
-    hp = until(lambda: st(a).get("scene") == "GameWorld" and playing(a), 240, 2)
+    hp = until(lambda: (st(a).get("scene") == "GameWorld" and playing(a)) or (call(a, "continue") and False), 240, 2)
     gp = until(lambda: playing(b), 90, 1)
     res("B2", "start cutscene on host and guest (setup)", bool(hp) and bool(gp), f"host {bool(hp)} guest {bool(gp)}")
     if "cut" in STAGES and hp and gp:
@@ -278,8 +298,12 @@ if "win" in STAGES:
         mh = Mark()
         if hc:
             click(a, hc[0]["x"], hc[0]["y"])
-        else:
-            print("host: no win button found, probe click:", call(a, "screenclick"))
+        else:  # the win screen is "click anywhere" (UIViewManager.SkipWinLoseWithCheck): a real click in the middle
+            rb = call(a, "rbuttons")
+            print("host: real click in the middle of its win screen:", click(a, (rb.get("screenW") or 1280) / 2, (rb.get("screenH") or 720) / 2))
+            time.sleep(3)
+            if call(a, "winlose").get("open") and not playing(a):
+                print("host win screen still open, probe winlose skip:", call(a, "winlose skip"))
         # outro (if the mission has one): the guest holds Escape and presses Space, the host skips with its own key
         out_h = until(lambda: playing(a) or st(a).get("scene") != "GameWorld", 30, 0.5)
         detour = []
@@ -365,10 +389,10 @@ if "kick" in STAGES:
     res("W1", "first kick click asks (confirm button)", r1.get("ok") is True and "kick:ask" in dr, f"{r1} ask {'kick:ask' in dr}")
     shot(a, "host-kick-confirm")
     r2 = call(a, "rkick ok")
-    gone = m.wait("B", r"kicked: guest goes to its main menu", 20)
+    gone = m.wait("B", r"co-op stopped \(the host removed this player\)", 20)
     time.sleep(2)
     sb_ = ss(b)
-    res("W1", "guest removed: told, back in its main menu, not connected", bool(gone) and sb_.get("connected") is False and st(b).get("scene") == "MainMenu",
+    res("W1", "guest removed: told (co-op stopped), in its main menu, not connected", bool(gone) and sb_.get("connected") is False and st(b).get("scene") == "MainMenu",
         f"{r2.get('ok')} connected {sb_.get('connected')} {st(b).get('scene')}")
     res("W1", f"guest notice '{TX_KICKED}'", hits(b, TX_KICKED) > 0, f"{hits(b, TX_KICKED)}")
     shot(b, "guest-kicked")

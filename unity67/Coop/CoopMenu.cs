@@ -14,6 +14,9 @@ namespace DinaoCoop
     {
         public CoopMenu(IntPtr p) : base(p) { } // IL2CPP: injected MonoBehaviour needs the IntPtr constructor
         public static string Status = "";
+        /// <summary>0.4.5: the host refused this join (other mod version). The menu box and the join page show it
+        /// instead of "Connected. Waiting for the host's game", until the next join or ABBRECHEN.</summary>
+        internal static string Refused = "";
         // playtest 0.3.1: the game's warning box does not exist while the guest plays the start cutscene in its menu;
         // blocked-input hints are shown here then (top centre, a few seconds)
         private static string _notice = "";
@@ -115,6 +118,7 @@ namespace DinaoCoop
         internal static void ResetGuestState()
         {
             Status = "";
+            Refused = "";
             ConnectError = "";
             _joinStartedAt = -1f;
             _watchNet = null;
@@ -556,11 +560,13 @@ namespace DinaoCoop
                 return;
             }
             bool other = Plugin.Net.Connected && OtherBuildSeen;
-            string line = other ? OtherBuild : Plugin.Role == Role.Host
+            bool refused = Plugin.Role == Role.Guest && Refused != "";
+            string line = refused ? Txt.Now(Refused) : other ? OtherBuild : Plugin.Role == Role.Host
                 ? (Plugin.Net.Connected ? Named(Txt.MenuNamedConnected, Txt.MenuHostConnected) : Txt.HostWaiting.S)
                 : (Plugin.Net.Connected ? Named(Txt.GuestConnectedTo, Txt.GuestConnected) : ConnectError != "" ? Txt.Now(ConnectError) : Txt.Connecting.S);
             if (Plugin.Role == Role.Guest && !Plugin.Net.Connected && ConnectError != "") Drawn.Add("error:" + Txt.Now(ConnectError));
             if (other) Drawn.Add("error:" + OtherBuild);
+            if (refused) Drawn.Add("error:" + line);
             var st = _nameWrap;
             GUI.Label(new Rect(x + 12 * s, y + 8 * s, w - 24 * s, 54 * s), line, st);
             if (Btn(new Rect(x + 10 * s, y + 66 * s, w - 20 * s, 44 * s), Txt.CoopPageButton, _small)) OpenPage();
@@ -690,8 +696,10 @@ namespace DinaoCoop
                 bool err = !conn && ConnectError != "";
                 // z14z N2: connected, but the host's keepalive carries another protocol: its parts would be dropped
                 bool other = conn && OtherBuildSeen;
-                var st = conn && !other ? _textGreen : _textGold;
-                GUI.Label(new Rect(x, y, w, 80 * s), other ? OtherBuild : conn ? Named(Txt.GuestConnectedTo, Txt.GuestConnected) : err ? Txt.Now(ConnectError) : Txt.Connecting.S, st);
+                bool refused = Refused != "";
+                var st = conn && !other && !refused ? _textGreen : _textGold;
+                if (refused && Event.current.type == EventType.Repaint) Drawn.Add("error:" + Txt.Now(Refused));
+                GUI.Label(new Rect(x, y, w, 80 * s), refused ? Txt.Now(Refused) : other ? OtherBuild : conn ? Named(Txt.GuestConnectedTo, Txt.GuestConnected) : err ? Txt.Now(ConnectError) : Txt.Connecting.S, st);
                 if (other && Event.current.type == EventType.Repaint) Drawn.Add("error:" + OtherBuild);
                 if (err)
                 {

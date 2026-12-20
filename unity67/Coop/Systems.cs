@@ -237,7 +237,7 @@ namespace DinaoCoop
                         }
                         else Join.HostRequested = true;
                         break;
-                    case "refuse": CoopMenu.Status = Txt.RefuseText(msg); Plugin.Write("host refused: " + (string)msg["reason"]); break;
+                    case "refuse": CoopMenu.Status = Txt.RefuseText(msg); CoopMenu.Refused = Features.On("refusebox") ? CoopMenu.Status : ""; Plugin.Write("host refused: " + (string)msg["reason"]); break;
                     case "save": Join.Pending = msg; break;
                     case "winlose": GuestMirrorSystem.WinLose = msg; break;
                     case "hostsave": HostJoinSystem.GuestSaves.Enqueue((string)msg["name"]); break;
