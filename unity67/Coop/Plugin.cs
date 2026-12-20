@@ -23,7 +23,7 @@ namespace DinaoCoop
         public const string Guid = "coop.dinao";
         public const string Version = "0.4.5";
         /// <summary>Name shown to players (menu, co-op page); the join check and BepInEx use Version.</summary>
-        public const string Label = "0.4.4 (Unity 6.7)";
+        public const string Label = "0.4.5 (Unity 6.7)";
 
         internal static ManualLogSource Log;
         internal static StreamWriter File;
