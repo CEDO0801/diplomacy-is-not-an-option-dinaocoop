@@ -210,25 +210,187 @@ namespace DinaoCoop
 
         private static RectTransform _bar;
         private static float _barCheck;
-        private static bool _barLogged;
+        private static string _whyLogged;
+        private static int _placeLogs;
+        private static string _barMiss = "not looked yet";
+        private static float _barMissLogAt = 30f;
 
-        /// <summary>Right edge of the game's resource bar (top centre) in GUI pixels, -1 when not found.</summary>
-        private static float BarRight()
+        /// <summary>0.4.6 (playtest 2026-12-21, item 5): where the list was drawn last and why (test API "panel").</summary>
+        public static Rect LastRect, LastBar;
+        public static string LastPlace = "";
+        public static string BarMiss => _barMiss;
+
+        /// <summary>The game's resource bar (top centre) in GUI pixels (y down), width 0 when not found.</summary>
+        // 0.4.6: the owner's 0.4.5 game never found it (no "net list: resource bar" line in a whole session) and the list
+        // sat on the game's info area top right. Now: every panel instance is tried, the bar's own background image is
+        // measured (the panel object can be larger), the transform is cast the IL2CPP way, and a miss is logged once.
+        private static Rect BarRect()
         {
-            if (_bar == null && Time.realtimeSinceStartup > _barCheck)
+            if ((_bar == null || !_bar.gameObject.activeInHierarchy) && Time.realtimeSinceStartup > _barCheck)
             {
-                _barCheck = Time.realtimeSinceStartup + 2f;
-                var p = UnityEngine.Object.FindObjectOfType<UI.New.ResourcesPanel>();
-                if (p != null) _bar = p.transform as RectTransform;
+                _barCheck = Time.realtimeSinceStartup + 1f;
+                _bar = null;
+                var all = UnityEngine.Object.FindObjectsOfType<UI.New.ResourcesPanel>();
+                if (all == null || all.Length == 0) _barMiss = "no ResourcesPanel";
+                else
+                {
+                    _barMiss = $"{all.Length} panels, none active";
+                    foreach (var p in all)
+                    {
+                        if (p == null || !p.gameObject.activeInHierarchy) continue;
+                        RectTransform rt = null;
+                        try { var img = p._background; if (img != null && img.gameObject.activeInHierarchy) rt = img.rectTransform; } catch { }
+                        if (rt == null) rt = p.GetComponent<RectTransform>();
+                        if (rt != null) { _bar = rt; _barMiss = ""; break; }
+                        _barMiss = "panel without RectTransform";
+                    }
+                }
+                if (_bar == null && Time.realtimeSinceStartup > _barMissLogAt)
+                {
+                    _barMissLogAt = Time.realtimeSinceStartup + 600f;
+                    Plugin.Write($"net list: resource bar not found ({_barMiss}), list uses the fallback place");
+                }
             }
-            if (_bar == null || !_bar.gameObject.activeInHierarchy) return -1;
-            var cv = _bar.GetComponentInParent<Canvas>();
+            if (_bar == null || !_bar.gameObject.activeInHierarchy) return new Rect(0, 0, 0, 0);
+            var br = ScreenRectOf(_bar);
+            if (br.width <= 0 || br.xMax <= 0 || br.xMin >= Screen.width) { _barMiss = $"bar off screen ({br.xMin:0}..{br.xMax:0})"; return new Rect(0, 0, 0, 0); }
+            return br;
+        }
+
+        /// <summary>Screen rect of a UI element in GUI pixels (y down).</summary>
+        internal static Rect ScreenRectOf(RectTransform rt)
+        {
+            var cv = rt.GetComponentInParent<Canvas>();
+            if (cv != null) cv = cv.rootCanvas;
             var cam = cv != null && cv.renderMode != RenderMode.ScreenSpaceOverlay ? cv.worldCamera : null;
-            var c = new Vector3[4];
-            _bar.GetWorldCorners(c);
-            float right = 0;
-            foreach (var v in c) right = Mathf.Max(right, RectTransformUtility.WorldToScreenPoint(cam, v).x);
-            return right;
+            // an Il2Cpp array: a managed Vector3[] is copied in and the corners never come back (all 0, run r2)
+            var c = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4);
+            rt.GetWorldCorners(c);
+            float l = float.MaxValue, r = float.MinValue, lo = float.MaxValue, hi = float.MinValue;
+            for (int i = 0; i < 4; i++)
+            {
+                var sp = RectTransformUtility.WorldToScreenPoint(cam, c[i]);
+                l = Mathf.Min(l, sp.x); r = Mathf.Max(r, sp.x); lo = Mathf.Min(lo, sp.y); hi = Mathf.Max(hi, sp.y);
+            }
+            if (r <= l) return new Rect(0, 0, 0, 0);
+            return Rect.MinMaxRect(l, Screen.height - hi, r, Screen.height - lo);
+        }
+
+        /// <summary>Drawn on screen right now: active, not see-through, no hidden canvas or faded canvas group above it.</summary>
+        internal static bool Shown(UnityEngine.UI.Graphic g)
+        {
+            try
+            {
+                if (g == null || !g.isActiveAndEnabled || g.color.a < 0.05f) return false;
+                var cr = g.canvasRenderer;
+                if (cr == null || cr.cull || cr.GetInheritedAlpha() < 0.05f) return false;
+                foreach (var cv in g.GetComponentsInParent<Canvas>()) if (cv != null && !cv.enabled) return false;
+                foreach (var cg in g.GetComponentsInParent<CanvasGroup>())
+                {
+                    if (cg == null || !cg.enabled) continue;
+                    if (cg.alpha < 0.05f) return false;
+                    if (cg.ignoreParentGroups) break;
+                }
+                return true;
+            }
+            catch { return false; }
+        }
+
+        private static bool InBand(Rect r, float x0, float band) =>
+            r.width >= 4 && r.height >= 4 && r.width <= Screen.width * 0.5f && r.xMin >= x0 && r.yMin <= band && r.yMax >= 0 && r.xMin < Screen.width;
+
+        /// <summary>The game's own UI pieces on screen (no full-width backgrounds) that start at x0 or later and reach into the
+        /// top band (y down) of this height (test API "panel": what the list lies on).</summary>
+        internal static List<(string name, Rect r)> GameUiIn(float x0, float band)
+        {
+            var list = new List<(string, Rect)>();
+            foreach (var g in UnityEngine.Object.FindObjectsOfType<UnityEngine.UI.Graphic>())
+            {
+                if (!Shown(g)) continue;
+                var r = ScreenRectOf(g.rectTransform);
+                if (InBand(r, x0, band)) list.Add((g.gameObject.name, r));
+            }
+            return list;
+        }
+
+        // 0.4.6 item 5 (runs r3, r4): the room right of the bar ran to the screen edge, so the list could lie on the game's
+        // top right info (wave banner, playtest screenshot 2026-12-21), and the bar's end ornament sticks out of its
+        // background rect. Now: the bar ends where its ornament ends, the room ends where the game's own UI right of it
+        // starts. A full search (all UI pieces, hidden ones too) runs after a load or size change; every second only the pieces
+        // that full search found near the band are looked at again (shown or hidden, moved).
+        private static List<UnityEngine.UI.Graphic> _cands;
+        private static float _limit, _barEnd, _limitAt = -1f, _scanAt = -1f, _limitBand;
+        private static int _limitW, _limitH, _limitLogs, _scanGen = -1;
+        public static string LimitBy = "";
+        public static float LimitMs, LastLimit, LastBarEnd;
+        public static int FullScans;
+
+        private static void Measure(Rect bar, float h)
+        {
+            float now = Time.realtimeSinceStartup;
+            bool sized = Screen.width != _limitW || Screen.height != _limitH || h != _limitBand;
+            if (!sized && now < _limitAt) return;
+            _limitAt = now + 1f;
+            var sw = Stopwatch.StartNew();
+            float x0 = bar.xMax - 60, band = 4 + h;
+            bool loading = UI.LoadingProgressBar.inProgress;
+            bool fresh = sized || _cands == null || (ReplaySession.LoadGen != _scanGen && !loading);
+            bool full = fresh || now > _scanAt;
+            if (full)
+            {
+                // r6: the 30 s rescan cost 18-59 ms each time (a frame hitch in play). Hidden UI is now taken in too, so
+                // one search after a load or resize (plus one 5 s later, for UI built after the loading screen) is enough.
+                _scanAt = fresh ? now + 5f : float.MaxValue; _scanGen = loading ? -1 : ReplaySession.LoadGen; FullScans++;
+                _cands = new List<UnityEngine.UI.Graphic>();
+                foreach (var g in UnityEngine.Object.FindObjectsOfType<UnityEngine.UI.Graphic>(true))
+                {
+                    if (g == null) continue;
+                    try { if (InBand(ScreenRectOf(g.rectTransform), x0, band + 40)) _cands.Add(g); } catch { }
+                }
+            }
+            _limitW = Screen.width; _limitH = Screen.height; _limitBand = h;
+            float end = bar.xMax, lim = Screen.width - 8; string by = "";
+            foreach (var g in _cands)
+            {
+                if (!Shown(g)) continue;
+                Rect r;
+                try { r = ScreenRectOf(g.rectTransform); } catch { continue; }
+                if (!InBand(r, x0, band)) continue;
+                if (r.xMin < bar.xMax + 2) { if (r.width < 120) end = Mathf.Max(end, r.xMax); continue; } // the bar's end ornament
+                if (r.xMin - 8 < lim) { lim = r.xMin - 8; by = g.gameObject.name; }
+            }
+            LimitMs = (float)sw.Elapsed.TotalMilliseconds;
+            if ((by != LimitBy || Mathf.Abs(lim - _limit) > 1 || Mathf.Abs(end - _barEnd) > 1) && _limitLogs < 20)
+            {
+                _limitLogs++;
+                Plugin.Write($"net list: resource bar ends at x {end:0}, game UI right of it from x {lim + 8:0} ({(by == "" ? "none, screen edge" : by)}) of {Screen.width}, {LimitMs:F1} ms{(full ? " (full search)" : "")}");
+            }
+            _limit = lim; _barEnd = end; LimitBy = by;
+        }
+
+        /// <summary>Where the list goes: right of the resource bar's end; when that room is too small, under the bar's
+        /// right end; without a bar, right of where the bar ends in the game's layout (76 % of the width). Never the
+        /// top right corner (the game's info area, notifications).</summary>
+        internal static Rect Place(float w, float h, out string why)
+        {
+            var bar = BarRect();
+            LastBar = bar;
+            float min = Mode == 2 ? 250 : 200;
+            if (bar.width > 0)
+            {
+                Measure(bar, h);
+                LastLimit = _limit; LastBarEnd = _barEnd;
+                float room = _limit - (_barEnd + 8);
+                if (room >= min) { why = "right of bar"; return new Rect(_barEnd + 8, 4, Mathf.Min(w, room), h); }
+                why = "under bar";
+                float x = Mathf.Clamp(bar.xMax - w, 4, Screen.width - w - 4);
+                return new Rect(x, bar.yMax + 4, w, h);
+            }
+            why = "fallback";
+            float fx = Mathf.Round(Screen.width * 0.765f) + 8;
+            float fw = Mathf.Min(w, Screen.width - 8 - fx);
+            if (fw >= min) return new Rect(fx, 4, fw, h);
+            return new Rect(Mathf.Max(4, Screen.width * 0.5f - w / 2f), Mathf.Round(Screen.height * 0.11f), w, h);
         }
 
         private void OnGUI()
@@ -246,13 +408,12 @@ namespace DinaoCoop
                     _mid = GuiCompat.Make(_small, alignment: TextAnchor.UpperCenter);
                     _bg = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave }; _bg.SetPixel(0, 0, new Color(0.1f, 0.08f, 0.06f, 0.75f)); _bg.Apply();
                 }
-                float w = Mode == 2 ? 300 : 250, x = Screen.width - w - 12, y = 12;
-                // playtest 0.3.7 #14: top right covered the game's notifications; sit right of the resource bar
-                float bar = BarRight();
-                float room = Screen.width - 4 - (bar + 10);
-                if (bar > 0 && room >= (Mode == 2 ? 280 : 220)) { x = bar + 10; y = 4; w = Mathf.Min(w, room); }
-                if (!_barLogged && bar > 0) { _barLogged = true; Plugin.Write($"net list: resource bar ends at x {bar:0} of {Screen.width}, list at x {x:0}, width {w:0}"); }
-                GuiCompat.DrawTex(new Rect(x, y, w, Mode == 2 ? 214 : 70), _bg);
+                // playtest 0.3.7 #14 and 0.4.6 item 5: never the top right corner (the game's info area)
+                var pr = Place(Mode == 2 ? 300 : 250, Mode == 2 ? 214 : 70, out string why);
+                float x = pr.x, y = pr.y, w = pr.width;
+                LastRect = pr; LastPlace = why;
+                if (why != _whyLogged && _placeLogs < 20) { _whyLogged = why; _placeLogs++; Plugin.Write($"net list: {why}, resource bar x {LastBar.xMin:0}..{LastBar.xMax:0} y {LastBar.yMax:0} of {Screen.width}x{Screen.height}, list at x {x:0} y {y:0}, width {w:0}{(why == "fallback" ? " (" + _barMiss + ")" : "")}"); }
+                GuiCompat.DrawTex(pr, _bg);
                 GUI.Label(new Rect(x + 10, y + 4, w - 20, 22), "Co-op", _head);
                 string me = PartnerView.MyName() + (Plugin.Role == Role.Host ? " (Host)" : "");
                 string other = (_partner == "" ? (Plugin.Role == Role.Host ? Txt.Guest.S : "Host") : _partner) + (Plugin.Role == Role.Host ? "" : " (Host)");

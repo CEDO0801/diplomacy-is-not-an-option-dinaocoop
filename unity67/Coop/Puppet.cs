@@ -628,6 +628,7 @@ namespace DinaoCoop
             "UndeadCitizensConvertSystem", "FoodConsumingSystem",
         };
 
+        internal static string[] SimSystemNames => SimSystems; // 0.4.6 SimGuard (Ctrl046.cs)
         public static bool Active;
         public static readonly ConcurrentQueue<byte[]> Incoming = new ConcurrentQueue<byte[]>();
 
@@ -760,6 +761,8 @@ namespace DinaoCoop
 
         private static GuestPuppetSystem _instance;
         protected override void OnCreate() => _instance = this;
+        internal static double DelayNow => _instance?._delay ?? -1; // 0.4.6 test API "pausedev"
+        internal static double DevNow => _instance?._dev ?? -1;
 
         /// <summary>Test only (utrack): the guest's track of the puppets with this ObjectId and what it draws.</summary>
         internal static DinaoCoop.Json.JObject DebugTrack(EntityManager em, int obj, int max)
@@ -893,7 +896,9 @@ namespace DinaoCoop
                 _gotFrame = false;
                 if (!float.IsInfinity(_stampPrev) && _stampLast > _stampPrev) _ivl += (math.min(0.25f, _stampLast - _stampPrev) - _ivl) * 0.05f;
                 double err = _hostNewest - _delay - _clock;
-                _dev += ((float)Math.Abs(err) - _dev) * 0.05f;
+                // 0.4.6 (playtest 2026-12-21, item 3): paused, the clock sits on the newest host state, so err = -delay fed
+                // the jitter and the delay climbed to its 200 ms cap; after every unpause the guest drew 200 ms late for 1-3 s
+                if (UnityEngine.Time.timeScale > 0f || !Features.On("pausedev")) _dev += ((float)Math.Abs(err) - _dev) * 0.05f;
                 _delay = math.clamp(_ivl + 2f * _dev, 1f / 120f, 0.2f * math.max(1f, UnityEngine.Time.timeScale));
                 _clockErrSum += Math.Abs(err); _clockErrN++; if (Math.Abs(err) > _clockErrMax) _clockErrMax = Math.Abs(err);
                 if (!SmoothClock || UnityEngine.Time.timeScale == 0f) _clock = _hostNewest;
@@ -977,6 +982,7 @@ namespace DinaoCoop
                 string n = s.GetIl2CppType().Name;
                 if (Array.IndexOf(SimSystems, n) >= 0 && !(n == "SquadsSystem" && Features.On("squadlocal")) || !Features.On("tomb") && n == "TombstonesSystem") { s.Enabled = false; off.Add(n); }
             }
+            SimGuard.Off(World, off); // 0.4.6 item 1: back on when this process hosts or plays alone later
             foreach (var p in Snapshot.Prefabs.Entities(EntityManager))
                 {
                     int id = Ecs.Get<ObjectId>(EntityManager, p).value;

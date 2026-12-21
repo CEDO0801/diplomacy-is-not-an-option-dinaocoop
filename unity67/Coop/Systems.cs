@@ -188,7 +188,7 @@ namespace DinaoCoop
                 if (type == "cmd" || type == "build" || type == "wall" || type == "sel") ReplaySession.Stamp(msg); // H2: its connection
                 switch (type)
                 {
-                    case "cmd": Pending.Enqueue(msg); break;
+                    case "cmd": Lat.Received(msg); Pending.Enqueue(msg); break;
                     case "hb": Heartbeat.FromHost = msg; NetList.HostBeat(msg); break;
                     case "build": HostInitCommandSystem.Builds.Enqueue(msg); break;
                     case "wall": HostInitCommandSystem.Walls.Enqueue(msg); break;
@@ -522,6 +522,7 @@ namespace DinaoCoop
                 if (!pair || e != steps[0].e)
                 {
                     msg["src"] = "guest";
+                    Lat.Stamp(msg); // 0.4.6 item 3 (Ctrl046.cs)
                     if (Il2CppSystems.InputSystems.PlayerInputSystem.PlayerInputState.isShiftPress) msg["shift"] = true;
                     bool sent = Plugin.Net.Send(Replay.Line(msg));
                     Plugin.Write($"guest -> host {(sent ? "sent" : "FAILED")}: {Replay.Line(msg)}");
@@ -790,6 +791,8 @@ namespace DinaoCoop
                 {
                     var m = Replay.Pending.Dequeue();
                     if ((string)m["src"] == "host" && Commands.RunsOnBoth((JArray)m["c"])) Replay.ApplyLocal(EntityManager, m);
+                    if ((string)m["src"] == "host") PrioLocal.HostCommand(EntityManager, m); // 0.4.6 item 4b (Ctrl046.cs)
+                    else Lat.Echo(m); // 0.4.6 item 3
                 }
                 return;
             }
@@ -837,6 +840,7 @@ namespace DinaoCoop
             if (Replay.NeedsHold(EntityManager, guestMsg))
             {
                 Replay.Hold(EntityManager, guestMsg);
+                Lat.Applied(guestMsg);
                 Plugin.Net.Send(Replay.Line(guestMsg)); // echo, as below
                 return;
             }
@@ -857,6 +861,7 @@ namespace DinaoCoop
             }
             Replay.ApplyOne(EntityManager, guestMsg);
             Replay.KeepForUnitCommands();
+            Lat.Applied(guestMsg); // 0.4.6 item 3 (Ctrl046.cs)
             Plugin.Net.Send(Replay.Line(guestMsg)); // echo: the guest runs it too
         }
     }

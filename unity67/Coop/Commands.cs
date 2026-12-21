@@ -69,6 +69,11 @@ namespace DinaoCoop
             // host's SquadsSystem read Selected a frame later, after the guest's selection was given back, and the
             // guest (SquadsSystem off) never got a SquadMarker to select by: they stay on the guest
             if (n.StartsWith("Components.Commands.SquadCommands.") && Features.On("squadlocal")) return false;
+            // 0.4.6 (playtest 2026-12-21): attack-move, patrol, attack point and the cast buttons only switch the
+            // clicking player's mouse mode (UIBridge turns them into GameState.UIState.unitActionType / cast type).
+            // Sent away, the guest lost its mode (its next click was a plain move) and the HOST's mouse got it. They
+            // stay on the guest; the ground click they lead to (UnitMoveAttackCommand, UnitPatrolCommand, ...) is sent.
+            if ((name == "UnitSwitchActionCommand" || name == "UnitCastSwitchActionCommand") && Features.On("actlocal")) return false;
             return ForwardPrefixes.Any(p => n.StartsWith(p)) || ForwardNames.Contains(name);
         }
 

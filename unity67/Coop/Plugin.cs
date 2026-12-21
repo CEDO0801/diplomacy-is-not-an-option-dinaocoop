@@ -21,7 +21,7 @@ namespace DinaoCoop
     public class Plugin : BasePlugin
     {
         public const string Guid = "coop.dinao";
-        public const string Version = "0.4.5";
+        public const string Version = "0.4.6-dev-ctrl";
         /// <summary>Name shown to players (menu, co-op page); the join check and BepInEx use Version.</summary>
         public const string Label = "0.4.5 (Unity 6.7)";
 
@@ -254,6 +254,7 @@ namespace DinaoCoop
             Add(Slot.SimLast, 200, new HostMirrorSystem(), Role.Host);
             Add(Slot.SimLast, 300, new HostJoinSystem(), Role.Host);
             Add(Slot.SimLast, 400, new RestoreSelectionSystem(), Role.Off);
+            Ctrl046.Register(); // 0.4.6 worker ctrl: PrioLocal, SimGuard
             TestApi.Register();
         }
 

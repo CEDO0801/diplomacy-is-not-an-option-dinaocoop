@@ -604,6 +604,8 @@ namespace DinaoCoop
             return ok;
         }
 
+        internal static int NoNagleSent;
+
         /// <summary>Hand queued parts to Steam while its reliable buffer has room; order is kept.</summary>
         private void Flush()
         {
@@ -618,8 +620,11 @@ namespace DinaoCoop
                     var h = GCHandle.Alloc(msg, GCHandleType.Pinned);
                     try
                     {
-                        r = SteamNetworkingMessages.SendMessageToUser(ref _peer, h.AddrOfPinnedObject(), (uint)msg.Length,
-                            Constants.k_nSteamNetworkingSend_Reliable | Constants.k_nSteamNetworkingSend_AutoRestartBrokenSession, Channel);
+                        // 0.4.6 item 3: small JSON messages (commands, builds, their echoes) go out at once, not after Steam's
+                        // Nagle wait; big mirror frames keep it
+                        int flags = Constants.k_nSteamNetworkingSend_Reliable | Constants.k_nSteamNetworkingSend_AutoRestartBrokenSession;
+                        if (msg.Length <= 1200 && msg[0] == Json && Features.On("nonagle")) { flags |= Constants.k_nSteamNetworkingSend_NoNagle; NoNagleSent++; }
+                        r = SteamNetworkingMessages.SendMessageToUser(ref _peer, h.AddrOfPinnedObject(), (uint)msg.Length, flags, Channel);
                     }
                     finally { h.Free(); }
                 }
