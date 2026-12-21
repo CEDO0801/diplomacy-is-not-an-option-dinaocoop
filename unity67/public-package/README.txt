@@ -1,4 +1,4 @@
-DinaoCoop 0.4.5 - co-op mod for Diplomacy is Not an Option
+DinaoCoop 0.4.6 - co-op mod for Diplomacy is Not an Option
 (Deutsch: LIES-MICH.txt)
 
 Two players play the same game in the same castle.
@@ -10,7 +10,7 @@ Both players need the game on Steam. This package contains no game files.
 Requirements
 ------------
 - Steam full version, game build 27491647, no beta branch. The installer checks this.
-- Both players need mod version 0.4.5.
+- Both players need mod version 0.4.6.
 - .NET Framework 4.7.2 or newer (included in Windows 10 and 11).
 
 
@@ -25,7 +25,7 @@ Install
    Save games are not touched.
    If it cannot find the game:
      powershell -ExecutionPolicy Bypass -File install.ps1 -Game "<game folder>"
-4. Start the game through Steam. The main menu shows "CO-OP" and 0.4.5 on the right.
+4. Start the game through Steam. The main menu shows "CO-OP" and 0.4.6 on the right.
 
 Installer log: BepInEx\DinaoCoop-install.log in the game folder.
 

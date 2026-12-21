@@ -1,4 +1,4 @@
-# DinaoCoop 0.4.5 (Unity 6.7) - install / uninstall
+# DinaoCoop 0.4.6 (Unity 6.7) - install / uninstall
 # Unofficial fan mod for "Diplomacy is Not an Option". Not affiliated with the developers or the publisher of the game.
 #
 # Usage: Installieren.cmd / Deinstallieren.cmd (or Install.cmd / Uninstall.cmd), or
@@ -151,7 +151,7 @@ if ($Uninstall) {
     if (Test-Path $work) { Remove-Item -Recurse -Force $work }
     $old = Join-Path $Game "DinaoCoop-install-fehler.log"; if (Test-Path $old) { Remove-Item -Force $old }
     if (-not (Test-Path $backup)) {
-        Say "Co-op 0.4.5 ist hier nicht installiert (kein Ordner $backupName). Nichts geändert." "Co-op 0.4.5 is not installed here (no folder $backupName). Nothing changed." Yellow
+        Say "Co-op 0.4.6 ist hier nicht installiert (kein Ordner $backupName). Nichts geändert." "Co-op 0.4.6 is not installed here (no folder $backupName). Nothing changed." Yellow
         exit 0
     }
     foreach ($n in $ours) {
@@ -160,7 +160,7 @@ if ($Uninstall) {
     }
     foreach ($i in Get-ChildItem -Force $backup) { Move-Item $i.FullName (Join-Path $Game $i.Name); Say "zurück: $($i.Name)" "restored: $($i.Name)" }
     Remove-Item -Force -Recurse $backup
-    Say "Co-op 0.4.5 deinstalliert. Das Spiel ist wieder wie vorher." "Co-op 0.4.5 uninstalled. The game is as it was before." Green
+    Say "Co-op 0.4.6 deinstalliert. Das Spiel ist wieder wie vorher." "Co-op 0.4.6 uninstalled. The game is as it was before." Green
     exit 0
 }
 
@@ -207,7 +207,7 @@ function Stop-Failed([string]$DeText, [string]$EnText, [int]$Code) {
     Say "Das Spiel wurde nicht verändert." "The game was not changed."
     exit $Code
 }
-[IO.File]::WriteAllText($log, "DinaoCoop 0.4.5 install log`r`n")
+[IO.File]::WriteAllText($log, "DinaoCoop 0.4.6 install log`r`n")
 
 Say "Schritt 1 von 4: Cpp2IL liest deine Spieldateien (dauert etwa eine Minute) ..." "Step 1 of 4: Cpp2IL reads your game files (takes about a minute) ..."
 $oldEnv = @{ NO_COLOR = $env:NO_COLOR; TEMP = $env:TEMP; TMP = $env:TMP }
@@ -285,6 +285,6 @@ Move-Item $out (Join-Path $Game "BepInEx\interop")
 Copy-Item -Force $log (Join-Path $Game "BepInEx\DinaoCoop-install.log")
 Remove-Item -Recurse -Force $work
 $old = Join-Path $Game "DinaoCoop-install-fehler.log"; if (Test-Path $old) { Remove-Item -Force $old }
-Say "Co-op 0.4.5 installiert." "Co-op 0.4.5 installed." Green
+Say "Co-op 0.4.6 installiert." "Co-op 0.4.6 installed." Green
 Say "Deinstallieren: Deinstallieren.cmd (stellt den alten Stand aus $backupName wieder her)." "Uninstall: Uninstall.cmd (restores the previous state from $backupName)."
 exit 0
