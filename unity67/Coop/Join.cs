@@ -106,6 +106,7 @@ namespace DinaoCoop
 
         private void Tick()
         {
+            SaveCopy.HostTick(); // 0.4.7: the next part of a save copy for the guest
             bool inGame = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "GameWorld" && !UI.LoadingProgressBar.inProgress;
             // a save right after a NEW game started (before its clock ran) threw inside the game's SaveRestOfData and
             // left its save system stuck "in progress" for good: no more saves at all (#17). Wait for the clock.
@@ -116,7 +117,9 @@ namespace DinaoCoop
             if (inGame && !_saving && _requests.Any(EntityManager)) return;
             if (inGame && !_saving && GuestSaves.TryDequeue(out var guestSave))
             {
-                var se = Ecs.Create(EntityManager, Ecs.RW<Components.RawComponents.SaveRequest>());
+                // 0.4.7: the name comes from the other PC and becomes a file name here: only a plain save name
+                if (!SaveCopy.SafeSaveName(guestSave)) { Plugin.Write("guest save refused: not a plain save name"); return; }
+                var se =Ecs.Create(EntityManager, Ecs.RW<Components.RawComponents.SaveRequest>());
                 Ecs.Set(EntityManager, se, new Components.RawComponents.SaveRequest { SaveName = new FixedString128Bytes(guestSave), IsAutoSave = false });
                 Plugin.Write($"saving '{guestSave}' for the guest");
                 return;
@@ -212,6 +215,7 @@ namespace DinaoCoop
         {
             // z14x S1c/S6: after ABBRECHEN (Plugin.StopCoop) there is no transport until the next start
             if (Plugin.Role != Role.Guest || Plugin.Net == null) return;
+            SaveCopy.GuestTick(); // 0.4.7: write save copies that passed their check
             var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
             CampaignFlow.GuestTick();
             if (scene == "MainMenu") CutSkipSync.GuestTick(menu: true); // in a game world the mirror calls it
@@ -245,6 +249,7 @@ namespace DinaoCoop
                 string hostName = (string)msg["name"];
                 if (hostName != Join.SaveName) Plugin.Write($"join: the host named the save '{hostName}'; loading '{Join.SaveName}'");
                 Plugin.Write($"join: loading the host's save '{Join.SaveName}'");
+                SaveCopy.NewWorld(); // 0.4.7: copies of this host world get their own names
                 sg.LoadGame(Join.SaveName);
                 _loading = true;
                 _sawLoad = false;

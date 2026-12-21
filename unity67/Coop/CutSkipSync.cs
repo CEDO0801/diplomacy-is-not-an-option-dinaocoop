@@ -98,7 +98,7 @@ namespace DinaoCoop
 
         // the game's warning box; it throws while the cutscene plays in the main menu (playtest 0.3.1 guest log), then
         // the co-op menu shows the text
-        private static void Notice(string text)
+        internal static void Notice(string text)
         {
             // playtest 0.3.7 #5: in the first start cutscene (played in the guest's menu) the game's box showed nothing
             // and did not throw either. In the menu the co-op overlay always shows it now (drawn over the cutscene).
