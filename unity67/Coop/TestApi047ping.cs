@@ -3,6 +3,7 @@
 //   pwheel clear               clears counters and the sound log
 //   pwheel ray near <x> <z>    the "ray object" (what the game's mouse ray hits) is the building nearest to x z from now on;
 //                              the game's ray follows the real mouse, the bot's mouse is virtual
+//   pwheel ray none            nothing under the mouse (the parked real mouse must not decide the snap)
 //   pwheel ray off             the game's ray again
 //   pwheel pick <dx> <dy>      which kind a release at this offset from the wheel centre picks (geometry only)
 using System;
@@ -62,7 +63,8 @@ namespace DinaoCoop
                 case "ray":
                 {
                     if (a.Length > 2 && a[2] == "off") { PingView.TestRay = null; return Ok(State()); }
-                    if (a.Length < 5 || a[2] != "near") return Err("pwheel ray near <x> <z> | off");
+                    if (a.Length > 2 && a[2] == "none") { PingView.TestRay = Entity.Null; return Ok(State()); }
+                    if (a.Length < 5 || a[2] != "near") return Err("pwheel ray near <x> <z> | none | off");
                     var at = new float2(TestApiExt.F(a[3]), TestApiExt.F(a[4]));
                     _buildings ??= new Ecs.Query(Ecs.RO<BuildingBaseM>(), Ecs.RO<LocalTransform>());
                     Entity best = Entity.Null; float bd = float.MaxValue; float3 bp = default;
@@ -78,7 +80,7 @@ namespace DinaoCoop
                     o["bx"] = Math.Round(bp.x, 2); o["bz"] = Math.Round(bp.z, 2); o["dist"] = Math.Round(bd, 2);
                     return Ok(o);
                 }
-                default: return Err("pwheel [clear | ray near <x> <z> | ray off | pick <dx> <dy>]");
+                default: return Err("pwheel [clear | ray near <x> <z> | ray none | ray off | pick <dx> <dy>]");
             }
         }
 
