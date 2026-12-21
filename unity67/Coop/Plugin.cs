@@ -21,7 +21,7 @@ namespace DinaoCoop
     public class Plugin : BasePlugin
     {
         public const string Guid = "coop.dinao";
-        public const string Version = "0.4.6";
+        public const string Version = "0.4.7-dev-ping";
         /// <summary>Name shown to players (menu, co-op page); the join check and BepInEx use Version.</summary>
         public const string Label = "0.4.6 (Unity 6.7)";
 

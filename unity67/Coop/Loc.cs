@@ -179,6 +179,13 @@ namespace DinaoCoop
         public static readonly L SyncBacklog = new L("Sync: Host-Stau {0:0.0} s", "Sync: host backlog {0:0.0} s");
         public static readonly L SyncBehind = new L("Sync: Gast {0:0.0} s hinter dem Host", "Sync: guest {0:0.0} s behind the host");
         public static readonly L SyncEqual = new L("Sync: gleich (Gast {0:0} ms hinter dem Host)", "Sync: in step (guest {0:0} ms behind the host)");
+        // 0.4.7: ping wheel (Alt + hold left, or hold the middle button still)
+        public static readonly L PingAttack = new L("Angriff!", "Attack!");
+        public static readonly L PingRetreat = new L("Rückzug!", "Retreat!");
+        public static readonly L PingMove = new L("Geh dahin", "Go here");
+        public static readonly L PingHelp = new L("Hilfe!", "Help!");
+        public static readonly L PingUpgrade = new L("Als Nächstes aufwerten", "Upgrade this next");
+        public static readonly L PingCancel = new L("Abbrechen", "Cancel");
 
         private static L[] _all;
 
