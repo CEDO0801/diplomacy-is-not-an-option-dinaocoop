@@ -156,6 +156,13 @@ namespace DinaoCoop
             return false;
         }
 
+        /// <summary>One of the mover types, with or without LocalTransform (test API "ecsprefabs").</summary>
+        public static bool IsMoverKind(EntityManager em, Entity e)
+        {
+            foreach (var ti in _moverAny) if (Ecs.Has(em, e, ti)) return true;
+            return false;
+        }
+
         public static int StateBits(EntityManager em, Entity e)
         {
             int bits = 0;
@@ -790,6 +797,60 @@ namespace DinaoCoop
         }
         private static string V3(float3 v) => $"{v.x:F4},{v.y:F4},{v.z:F4}";
 
+        /// <summary>Test only (ecspups): mapped puppets as "guest entity, host unit, ObjectId, has LocalTransform, moving".</summary>
+        internal static DinaoCoop.Json.JObject DebugPuppets(EntityManager em, int max, bool movingOnly)
+        {
+            var arr = new DinaoCoop.Json.JArray();
+            var g = _instance;
+            var res = new DinaoCoop.Json.JObject { ["units"] = arr };
+            if (g == null) return res;
+            int noLt = 0, gone = 0;
+            var tiLT = Ecs.Ti<LocalTransform>();
+            foreach (var kv in g._map)
+            {
+                var e = kv.Value;
+                if (!Ecs.Exists(em, e)) { gone++; continue; }
+                bool has = Ecs.Has(em, e, tiLT);
+                if (!has) noLt++;
+                g._track.TryGetValue(e, out var t);
+                bool moving = t.SVel.x != 0f || t.SVel.y != 0f || t.SVel.z != 0f;
+                if (arr.Count >= max || (movingOnly && !moving && has)) continue;
+                g._objOf.TryGetValue(kv.Key, out int obj);
+                arr.Add(new DinaoCoop.Json.JObject { ["e"] = $"{e.Index}:{e.Version}", ["host"] = Wire(kv.Key), ["obj"] = obj, ["lt"] = has, ["moving"] = moving, ["hasPos"] = t.HasPos });
+            }
+            res["mapped"] = g._map.Count; res["noTransform"] = noLt; res["gone"] = gone; res["skips"] = NoTransformSkips;
+            return res;
+        }
+
+        /// <summary>Test only (ecsprefabs): the prefabs with an ObjectId that have no LocalTransform, and which of them
+        /// puppet mode would instantiate (the first prefab per ObjectId).</summary>
+        internal static DinaoCoop.Json.JObject DebugPrefabs(EntityManager em)
+        {
+            var tiLT = Ecs.Ti<LocalTransform>();
+            var first = new Dictionary<int, Entity>();
+            var count = new Dictionary<int, int>();
+            var bare = new DinaoCoop.Json.JArray();
+            int n = 0, noLt = 0;
+            foreach (var p in Snapshot.Prefabs.Entities(em))
+            {
+                n++;
+                int id = Ecs.Get<ObjectId>(em, p).value;
+                count[id] = count.TryGetValue(id, out int c) ? c + 1 : 1;
+                bool isFirst = !first.ContainsKey(id);
+                if (isFirst) first[id] = p;
+                if (Ecs.Has(em, p, tiLT)) continue;
+                noLt++;
+                if (bare.Count < 60)
+                    bare.Add(new DinaoCoop.Json.JObject { ["e"] = $"{p.Index}:{p.Version}", ["obj"] = id, ["first"] = isFirst, ["mover"] = Snapshot.IsMoverKind(em, p), ["ncomp"] = Ecs.Types(em, p).Length });
+            }
+            var dup = new DinaoCoop.Json.JArray();
+            foreach (var kv in count) if (kv.Value > 1 && dup.Count < 60) dup.Add($"{kv.Key}x{kv.Value}");
+            var used = new DinaoCoop.Json.JArray();
+            if (_instance != null)
+                foreach (var kv in _instance._prefabs) if (!Ecs.Exists(em, kv.Value) || !Ecs.Has(em, kv.Value, tiLT)) used.Add(kv.Key);
+            return new DinaoCoop.Json.JObject { ["prefabs"] = n, ["objectIds"] = first.Count, ["noTransform"] = noLt, ["bare"] = bare, ["duplicates"] = dup, ["puppetPrefabsWithout"] = used };
+        }
+
         /// <summary>Guest puppet for a host unit key (index, version), or Entity.Null.</summary>
         internal static Entity Resolve(long key) =>
             _instance != null && _instance._map.TryGetValue(key, out var e) && Ecs.Exists(_instance.EntityManager, e) ? e : Entity.Null;
@@ -1208,13 +1269,43 @@ namespace DinaoCoop
         }
 
         // 0.4.0: position and rotation live in LocalTransform; read, change, write (Scale stays)
-        private static void SetPos(EntityManager em, Entity e, float3 p)
+        // 0.4.6 crash fix (owner's guest crash 2026-12-20 23:31, dump: entity 81865:5): a puppet that exists but has no
+        // LocalTransform made the native read return a pointer far outside its chunk; the access violation in this
+        // method killed the game (.NET 6 fail-fast, the catch around the call never ran). Now: ask first, skip the
+        // position and rotation of such a puppet, apply the rest of its record (health, state). With the test switch
+        // "ecsguard" off the unchecked read of 0.4.0-0.4.5 runs again (mutation check).
+        private void SetPos(EntityManager em, Entity e, float3 p)
         {
-            var lt = Ecs.Get<LocalTransform>(em, e); lt.Position = p; Ecs.Set(em, e, lt);
+            var ti = Ecs.Ti<LocalTransform>();
+            if (!Ecs.Has(em, e, ti) && Ecs.GuardOn) { NoTransform(em, e); return; }
+            var lt = *(LocalTransform*)Ecs.PtrROKnown(em, e, ti); lt.Position = p; Ecs.SetKnown(em, e, ti, lt);
         }
-        private static void SetRot(EntityManager em, Entity e, quaternion q)
+        private void SetRot(EntityManager em, Entity e, quaternion q)
         {
-            var lt = Ecs.Get<LocalTransform>(em, e); lt.Rotation = q; Ecs.Set(em, e, lt);
+            var ti = Ecs.Ti<LocalTransform>();
+            if (!Ecs.Has(em, e, ti) && Ecs.GuardOn) { NoTransform(em, e); return; }
+            var lt = *(LocalTransform*)Ecs.PtrROKnown(em, e, ti); lt.Rotation = q; Ecs.SetKnown(em, e, ti, lt);
+        }
+
+        /// <summary>Writes to a puppet without LocalTransform that were skipped (test API "ecsguard").</summary>
+        internal static long NoTransformSkips;
+        private readonly HashSet<Entity> _noTransformSeen = new HashSet<Entity>();
+        /// <summary>Count, and say for the first 8 such puppets what they are (nobody knows yet which unit loses its
+        /// LocalTransform on the guest, or why; this line is the evidence the crash dumps could not give).</summary>
+        private void NoTransform(EntityManager em, Entity e)
+        {
+            NoTransformSkips++;
+            if (_noTransformSeen.Count >= 8 || !_noTransformSeen.Add(e)) return;
+            string what;
+            try
+            {
+                string obj = Ecs.TryGet<ObjectId>(em, e, out var o) ? o.value.ToString() : "none";
+                string host = _reverse.TryGetValue(e, out long k) ? Wire(k) : "?";
+                what = $"ObjectId {obj}, host unit {host}, {(Ecs.Has<Disabled>(em, e) ? "disabled, " : "")}{(Ecs.Has<Prefab>(em, e) ? "PREFAB, " : "")}components: " +
+                       string.Join(" ", Ecs.Types(em, e).Select(t => Ecs.Name(t)));
+            }
+            catch (Exception ex) { what = "details failed: " + ex.Message; }
+            Plugin.Write($"puppet {e.Index}:{e.Version} has no LocalTransform, position and rotation skipped ({what})");
         }
 
         private void ReadFields(EntityManager em, BinaryReader r, Entity e, byte mask, float now)
@@ -1358,8 +1449,10 @@ namespace DinaoCoop
                 var tr = kv.Value;
                 var e = kv.Key;
                 // 0.4.0: one LocalTransform read and write per puppet (was Translation and Rotation)
-                if (!(tr.HasPos || tr.HasRot) || !Ecs.Exists(em, e) || !Ecs.Has(em, e, tiLT)) continue;
-                var lt = *(LocalTransform*)Ecs.PtrRO(em, e, tiLT);
+                // 0.4.6: Has is false for a puppet that is gone too; the read and the write below are the unchecked ones
+                // (same entity, same type, no structural change in between), so the guard costs nothing here
+                if (!(tr.HasPos || tr.HasRot) || !Ecs.Has(em, e, tiLT)) continue;
+                var lt = *(LocalTransform*)Ecs.PtrROKnown(em, e, tiLT);
                 if (tr.HasPos)
                 {
                     PendQ q = null;
@@ -1381,7 +1474,7 @@ namespace DinaoCoop
                     if (tr.SVel.x != 0f || tr.SVel.y != 0f || tr.SVel.z != 0f) _moving++;
                 }
                 if (tr.HasRot) lt.Rotation = tr.Rot;
-                Ecs.Set(em, e, lt);
+                Ecs.SetKnown(em, e, tiLT, lt);
             }
             foreach (var pr in _promote)
             {
