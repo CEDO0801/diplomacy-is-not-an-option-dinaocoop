@@ -214,7 +214,7 @@ namespace DinaoCoop
         private struct Slot
         {
             public int Version, SeenFrame;
-            public bool IsSent, HasLast, Listed; // Listed: index is in _active
+            public bool IsSent, HasLast, Listed, Refresh; // Listed: index is in _active
             public Sent S;
             public float3 LastPos, LastVel;
             public float LastTime;
@@ -238,6 +238,17 @@ namespace DinaoCoop
         private readonly List<int> _active = new List<int>();          // indices with IsSent
         private readonly List<(int, int)> _gone = new List<(int, int)>(); // (index, version) to remove on the guest
         private int _frameNo, _seenCount;
+
+        // A guest lost a puppet locally. Keep IsSent set: if it dies on the host before
+        // the next snapshot, normal version changes and removals must still reach the guest.
+        internal static void RefreshPuppet(JObject msg)
+        {
+            if (Plugin.Role != Role.Host || !GuestReady || ResetTracking || _inst == null) return;
+            if (!int.TryParse((string)msg["i"], out int i) || !int.TryParse((string)msg["v"], out int v) ||
+                (uint)i >= (uint)_inst._slots.Length) return;
+            ref var slot = ref _inst._slots[i];
+            if (slot.IsSent && slot.Version == v) slot.Refresh = true;
+        }
 
         private ref Slot SlotFor(Entity e)
         {
@@ -368,9 +379,9 @@ namespace DinaoCoop
                         float prio;
                         bool byError = false;
                         var s = slot.S;
-                        if (!slot.IsSent)
+                        if (!slot.IsSent || slot.Refresh)
                         {
-                            mask = (byte)(Snapshot.New | Snapshot.Pos | Snapshot.Rot | Snapshot.Anim | Snapshot.Hp | (bits != 0 ? Snapshot.State : 0));
+                            mask = (byte)(Snapshot.New | Snapshot.Pos | Snapshot.Rot | Snapshot.Anim | Snapshot.Hp | (bits != 0 || slot.Refresh ? Snapshot.State : 0));
                             prio = float.MaxValue;
                         }
                         else
@@ -524,7 +535,7 @@ namespace DinaoCoop
                     Traffic.Parts[9] += _buf.Position - p0;
                 }
                 slot.S = s;
-                slot.IsSent = true;
+                slot.IsSent = true; slot.Refresh = false;
                 if (!slot.Listed) { slot.Listed = true; _active.Add(e.Index); }
                 count++;
             }
@@ -819,6 +830,7 @@ namespace DinaoCoop
                 arr.Add(new DinaoCoop.Json.JObject { ["e"] = $"{e.Index}:{e.Version}", ["host"] = Wire(kv.Key), ["obj"] = obj, ["lt"] = has, ["moving"] = moving, ["hasPos"] = t.HasPos });
             }
             res["mapped"] = g._map.Count; res["noTransform"] = noLt; res["gone"] = gone; res["skips"] = NoTransformSkips;
+            res["restored"] = g._restored; res["tracked"] = g._track.Count; res["reverse"] = _reverse.Count;
             return res;
         }
 
@@ -990,7 +1002,7 @@ namespace DinaoCoop
                 }
             if (ResetRequested)
             {
-                _hideLater.Clear();
+                _hideLater.Clear(); _retryAt.Clear(); _checkAt = 0;
                 ResetRequested = false;
                 Active = false;
                 _map.Clear(); _reverse.Clear(); _track.Clear(); _objOf.Clear(); _verOf.Clear(); _prefabs.Clear(); _missingPrefab.Clear(); _recent.Clear(); _recentOrder.Clear();
@@ -1041,6 +1053,7 @@ namespace DinaoCoop
                     try { Apply(em, frame); }
                     catch (Exception ex) { if (_errors++ < 5) Plugin.Write($"snapshot apply failed: {ex}"); }
                 }
+            bool received = _gotFrame;
             if (_gotFrame)
             {
                 _gotFrame = false;
@@ -1074,7 +1087,7 @@ namespace DinaoCoop
             try { FogHide.GuestTick(em); } catch (Exception ex) { if (_errors++ < 5) Plugin.Write($"fog hide failed: {ex}"); }
 
             _sw.Restart();
-            Smooth();
+            Smooth(received);
             _sw.Stop();
             _msSmooth += _sw.Elapsed.TotalMilliseconds;
             _frames++;
@@ -1193,7 +1206,12 @@ namespace DinaoCoop
                     if ((mask & Snapshot.New) != 0)
                     {
                         int objId = r.ReadInt32();
-                        if (_map.TryGetValue(key, out var old) && Ecs.Exists(em, old)) e = old; // resent after a reset
+                        bool mapped = _map.TryGetValue(key, out var old);
+                        if (mapped && !Lost(em, old)) e = old; // resent after a reset
+                        else if (mapped && (!_prefabs.TryGetValue(objId, out var prefab) || !Ecs.Has<LocalTransform>(em, prefab)))
+                        {
+                            if (_missingPrefab.Add(objId)) Plugin.Write($"cannot restore {Wire(key)}: no usable prefab for ObjectId {objId}");
+                        }
                         else
                         {
                             float3? hostPos = null;
@@ -1204,6 +1222,11 @@ namespace DinaoCoop
                                 r.BaseStream.Position = at;
                             }
                             e = Spawn(em, index, version, objId, sameStart, used, ownByType, hostPos);
+                        }
+                        if (mapped && e != Entity.Null && old != e)
+                        {
+                            Forget(key, old);
+                            if (_restored++ < 12) Plugin.Write($"puppet restored: host {Wire(key)} obj{objId}, {old.Index}:{old.Version} -> {e.Index}:{e.Version}");
                         }
                         if (e != Entity.Null) { _map[key] = e; _reverse[e] = key; _objOf[key] = objId; }
                     }
@@ -1219,8 +1242,7 @@ namespace DinaoCoop
                     long key = Key(gi, gv);
                     if (_map.TryGetValue(key, out var e))
                     {
-                        Retire(em, e);
-                        Recent(key, e); _map.Remove(key); _reverse.Remove(e); _track.Remove(e); _pend.Remove(e);
+                        RemovePuppet(em, key, e);
                         _destroyed++;
                     }
                     _records++;
@@ -1235,8 +1257,7 @@ namespace DinaoCoop
                     foreach (var k in staleKeys)
                     {
                         var se = _map[k];
-                        Retire(em, se);
-                        Recent(k, se); _map.Remove(k); _reverse.Remove(se); _track.Remove(se); _pend.Remove(se);
+                        RemovePuppet(em, k, se);
                         stale++;
                     }
                     if (stale > 0) Plugin.Write($"keyframe removed {stale} stale puppets");
@@ -1269,6 +1290,42 @@ namespace DinaoCoop
                         Plugin.Write($"entity raw check: game {g.m_RawData:X16} ({g.Index}:{g.Version}) rebuilt {t.m_RawData:X16} same {t.m_RawData == g.m_RawData}"); break; }
                 }
             }
+        }
+
+        private void Forget(long key, Entity e)
+        {
+            _map.Remove(key); _reverse.Remove(e); _track.Remove(e); _pend.Remove(e);
+            _objOf.Remove(key); _retryAt.Remove(key);
+        }
+
+        private void RemovePuppet(EntityManager em, long key, Entity e)
+        {
+            Forget(key, e);
+            if (Lost(em, e)) return;
+            Recent(key, e);
+            // A failed retirement used to discard all subsequent removals in this frame.
+            try { Retire(em, e); }
+            catch (Exception ex) { WriteFailed(e, ex); }
+        }
+
+        // DestroyEntity can leave a cleanup-only entity alive for several frames. A missing
+        // transform alone is insufficient: never duplicate a live unit with an unusual layout.
+        private static bool Lost(EntityManager em, Entity e) =>
+            !Ecs.Exists(em, e) || (!Ecs.Has<LocalTransform>(em, e) &&
+                Ecs.TryTi("Unity.Entities.CleanupEntity", out var cleanup) && Ecs.Has(em, e, cleanup));
+
+        // Ask for one full New record, including health, animation, state and a fresh prediction
+        // baseline. Never reconstruct from a delta or respawn until the host confirms this version.
+        private readonly Dictionary<long, float> _retryAt = new();
+        private float _checkAt;
+        private int _restored;
+        private bool RequestRepair(EntityManager em, Entity e, float now)
+        {
+            if (!_reverse.TryGetValue(e, out var key) || (_retryAt.TryGetValue(key, out var at) && now < at) ||
+                !_objOf.TryGetValue(key, out int obj) || _missingPrefab.Contains(obj) || !Lost(em, e)) return false;
+            _retryAt[key] = now + 2f;
+            Plugin.Net.Send(Replay.Line(new JObject { ["t"] = "puprefresh", ["i"] = (int)(key >> 32), ["v"] = (int)key }));
+            return true;
         }
 
         /// <summary>A unit new to the guest: in the keyframe reuse our own entity with the same id and type (both
@@ -1524,13 +1581,21 @@ namespace DinaoCoop
         /// units, and with delta updates the host would never notice (10 of 269 were off at start, 2026-11-25).
         /// The host corrects as soon as its own unit is more than 2 cm from this prediction.
         /// </summary>
-        private void Smooth()
+        private void Smooth(bool received)
         {
             var em = EntityManager;
             float now = _clockSet ? Clock : Snapshot.Now(em);
             bool paused = UnityEngine.Time.timeScale == 0f;
             DrawnAt = now;
             _promote.Clear();
+            float rt = UnityEngine.Time.unscaledTime;
+            int repairs = 0;
+            if (received && rt >= _checkAt && Plugin.Net.Connected && Features.On("pupheal"))
+            {
+                _checkAt = rt + 0.5f;
+                if (!UI.LoadingProgressBar.inProgress && UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "GameWorld")
+                    repairs = 16;
+            }
             var tiLT = Ecs.Ti<LocalTransform>();
             _moving = 0;
             foreach (var kv in _track)
@@ -1540,7 +1605,12 @@ namespace DinaoCoop
                 // 0.4.0: one LocalTransform read and write per puppet (was Translation and Rotation)
                 // 0.4.6: Has is false for a puppet that is gone too; the read and the write below are the unchecked ones
                 // (same entity, same type, no structural change in between), so the guard costs nothing here
-                if (!(tr.HasPos || tr.HasRot) || !Ecs.Has(em, e, tiLT)) continue;
+                if (!(tr.HasPos || tr.HasRot)) continue;
+                if (!Ecs.Has(em, e, tiLT))
+                {
+                    if (repairs > 0 && RequestRepair(em, e, rt)) repairs--;
+                    continue;
+                }
                 var lt = *(LocalTransform*)Ecs.PtrROKnown(em, e, tiLT);
                 if (tr.HasPos)
                 {
