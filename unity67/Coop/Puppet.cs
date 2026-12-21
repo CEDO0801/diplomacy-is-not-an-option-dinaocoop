@@ -851,6 +851,71 @@ namespace DinaoCoop
             return new DinaoCoop.Json.JObject { ["prefabs"] = n, ["objectIds"] = first.Count, ["noTransform"] = noLt, ["bare"] = bare, ["duplicates"] = dup, ["puppetPrefabsWithout"] = used };
         }
 
+        /// <summary>Test API "ecsremap" (crash worker): point a host unit at a NEW guest entity that never had a
+        /// LocalTransform (the owner's dump: the puppet existed, the component did not). The old puppet stays in the
+        /// world unmapped; taking LocalTransform off a real unit instead kills the game in one of its own Burst jobs.</summary>
+        internal static bool DebugRemap(EntityManager em, long key, out Entity old, out Entity e)
+        {
+            old = e = Entity.Null;
+            var g = _instance;
+            if (g == null || !g._map.TryGetValue(key, out old) || !Ecs.Exists(em, old)) return false;
+            e = Ecs.Create(em);
+            g._track.TryGetValue(old, out var t);
+            g._track.Remove(old); g._pend.Remove(old); _reverse.Remove(old);
+            g._map[key] = e; _reverse[e] = key; g._track[e] = t;
+            return true;
+        }
+
+        /// <summary>Test only (ecscleanup): mapped puppets with cleanup components (a DestroyEntity leaves those behind as a
+        /// remnant entity), remnants among the mapped puppets right now, puppets without Simulate.</summary>
+        internal static DinaoCoop.Json.JObject DebugCleanup(EntityManager em, int max)
+        {
+            var ex = new DinaoCoop.Json.JArray();
+            var res = new DinaoCoop.Json.JObject { ["examples"] = ex };
+            var g = _instance;
+            if (g == null) return res;
+            var sim = Ecs.Ti("Unity.Entities.Simulate");
+            bool hasRem = Ecs.TryTi("Unity.Entities.CleanupEntity", out var rem);
+            var tiLT = Ecs.Ti<LocalTransform>();
+            var count = new Dictionary<string, int>();
+            int with = 0, noSim = 0, remnants = 0, noLt = 0;
+            foreach (var kv in g._map)
+            {
+                var e = kv.Value;
+                if (!Ecs.Exists(em, e)) continue;
+                bool any = false, hasSim = false, isRem = false;
+                foreach (var t in Ecs.Types(em, e))
+                {
+                    if (t.Value == sim.Value) hasSim = true;
+                    if (hasRem && t.Value == rem.Value) isRem = true;
+                    if (!t.IsCleanupComponent) continue;
+                    any = true;
+                    string n = Ecs.Name(t);
+                    count[n] = count.TryGetValue(n, out int c) ? c + 1 : 1;
+                }
+                if (!hasSim) noSim++;
+                if (isRem) remnants++;
+                if (!Ecs.Has(em, e, tiLT)) noLt++;
+                if (!any) continue;
+                with++;
+                if (ex.Count < max) ex.Add(new DinaoCoop.Json.JObject { ["e"] = $"{e.Index}:{e.Version}", ["host"] = Wire(kv.Key) });
+            }
+            var types = new DinaoCoop.Json.JObject();
+            foreach (var kv in count) types[kv.Key] = kv.Value;
+            res["mapped"] = g._map.Count; res["withCleanup"] = with; res["types"] = types; res["remnants"] = remnants; res["noSimulate"] = noSim; res["noTransform"] = noLt;
+            return res;
+        }
+
+        /// <summary>Test only (ecsdestroy apply): one position and one rotation write for this puppet, through the
+        /// methods a host record takes (ReadFields).</summary>
+        internal static void DebugWrite(EntityManager em, Entity e)
+        {
+            var g = _instance;
+            if (g == null) return;
+            g.SetPos(em, e, new float3(1f, 0f, 1f));
+            g.SetRot(em, e, quaternion.identity);
+        }
+
         /// <summary>Guest puppet for a host unit key (index, version), or Entity.Null.</summary>
         internal static Entity Resolve(long key) =>
             _instance != null && _instance._map.TryGetValue(key, out var e) && Ecs.Exists(_instance.EntityManager, e) ? e : Entity.Null;
@@ -891,8 +956,32 @@ namespace DinaoCoop
             catch (Exception) { return false; }
         }
 
+        /// <summary>0.4.6 (crash worker; the ui worker's SEHException on the guest's rejoin): co-op ended while the puppets
+        /// were active (the host stopped hosting, a kick: the role goes Off without Leave(), on purpose, SimGuard keeps
+        /// that world frozen), the guest went to its main menu and joined again. Active was still true, so the first host
+        /// frame was applied in a world without a game: the clock read named no entity (SEHException out of the game's
+        /// native null check). A new co-op start (a new transport object) that finds no running game here drops the old
+        /// puppets like a host reload does. A start inside the still loaded puppet world stays as it was.</summary>
+        private object _netSeen;
+        internal static int StaleDrops;
+        private void DropStale()
+        {
+            var net = Plugin.Net;
+            if (ReferenceEquals(net, _netSeen)) return;
+            _netSeen = net;
+            if (!Active || !Features.On("stalepup")) return;
+            string scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            if (!UI.LoadingProgressBar.inProgress && scene == "GameWorld" && Snapshot.HasClock(EntityManager)) return;
+            StaleDrops++;
+            Active = false;
+            ResetRequested = true;
+            GuestMirrorSystem.ResetRequested = true;
+            Plugin.Write($"new co-op start with the puppets of an earlier session still active and no game loaded (scene {scene}): dropped");
+        }
+
         private void Tick()
         {
+            DropStale();
             for (int i = _hideLater.Count - 1; i >= 0; i--)
                 if (UnityEngine.Time.frameCount >= _hideLater[i].frame)
                 {

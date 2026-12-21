@@ -7,6 +7,15 @@
 //                               (its own two test entities) and says what each did; needs the guard on
 //   ecspups [max] [moving]      guest: mapped puppets (guest entity, host unit, ObjectId, has LocalTransform, moving)
 //   ecsprefabs                  prefabs with an ObjectId but no LocalTransform, ObjectIds with several prefabs
+//   ecsremap <host unit>        guest: map this host unit to a new entity without LocalTransform
+//   ecstype <hex value | name>  the component type(s) behind a TypeIndex value (exact, or the same low 16 bits) or a name
+//   ecscleanup [max]            guest: mapped puppets with cleanup components, remnants of a destroy, puppets without Simulate
+//   ecsdestroy <host unit> [apply]  guest: destroy this host unit's puppet here with the game's own DestroyEntity, the
+//                               map keeps it (a puppet that vanishes without a removal from the host). Its cleanup components
+//                               keep it alive as a remnant for a moment: the owner's crash case. "apply" writes one position
+//                               and rotation to the remnant in the same frame, the way a host record does
+//   ecsstop                     guest: end co-op here like a host stop or a kick does (role Off, no Leave())
+//   ecsrejoin                   guest: join the same host again over the test TCP transport (ends an open session first)
 using System;
 using System.Runtime.InteropServices;
 using DinaoCoop.Json;
@@ -39,6 +48,8 @@ namespace DinaoCoop
         {
             ["on"] = Ecs.GuardOn, ["refused"] = Ecs.Refused, ["skippedDead"] = Ecs.SkippedDead, ["last"] = Ecs.LastRefused,
             ["puppetSkips"] = GuestPuppetSystem.NoTransformSkips, ["role"] = Plugin.Role.ToString(), ["version"] = Plugin.Version,
+            ["puppetActive"] = GuestPuppetSystem.Active, ["staleDrops"] = GuestPuppetSystem.StaleDrops,
+            ["connected"] = Plugin.Net != null && Plugin.Net.Connected,
         };
 
         /// <summary>What one guarded call does: "ok", "refused (message)" or the unexpected exception.</summary>
@@ -48,6 +59,19 @@ namespace DinaoCoop
             catch (EcsMissingException ex) { return "refused (" + ex.Message + ")"; }
             catch (Exception ex) { return "OTHER " + ex.GetType().Name + " " + ex.Message; }
         }
+
+        private static string Names(EntityManager em, Entity e)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var t in Ecs.Types(em, e)) sb.Append(sb.Length > 0 ? " " : "").Append(Ecs.Name(t));
+            return sb.ToString();
+        }
+
+        private static JObject TypeRow(TypeIndex t, string how) => new JObject
+        {
+            ["name"] = Ecs.Name(t), ["value"] = "0x" + t.Value.ToString("X8"), ["match"] = how, ["size"] = Ecs.Size(t), ["zero"] = t.IsZeroSized,
+            ["enableable"] = t.IsEnableable, ["cleanup"] = t.IsCleanupComponent, ["buffer"] = t.IsBuffer, ["category"] = Ecs.Info[t.Value].Category.ToString(),
+        };
 
         internal static string Handle(World w, EntityManager em, string[] a)
         {
@@ -126,6 +150,56 @@ namespace DinaoCoop
                     return Ok(GuestPuppetSystem.DebugPuppets(em, max, moving));
                 }
                 case "ecsprefabs": return Ok(GuestPuppetSystem.DebugPrefabs(em));
+                case "ecsremap":
+                {
+                    var h = Ent(a[1]);
+                    if (!GuestPuppetSystem.DebugRemap(em, Mirror.WireKey(h.Index, h.Version), out var old, out var ne)) return Err("no puppet for host unit " + a[1]);
+                    Plugin.Write($"test api: host unit {a[1]} now maps to the new entity {ne.Index}:{ne.Version} without LocalTransform (was {old.Index}:{old.Version})");
+                    return Ok(new JObject { ["e"] = $"{ne.Index}:{ne.Version}", ["old"] = $"{old.Index}:{old.Version}" });
+                }
+                case "ecstype":
+                {
+                    if (a.Length < 2) return Err("ecstype <hex value | full name>");
+                    var arr = new JArray();
+                    if (Ecs.TryTi(a[1], out var named)) arr.Add(TypeRow(named, "name"));
+                    else
+                    {
+                        int v;
+                        try { v = unchecked((int)Convert.ToUInt32(a[1].StartsWith("0x") ? a[1].Substring(2) : a[1], 16)); } catch { return Err("no ECS type and no hex value: " + a[1]); }
+                        foreach (var kv in Ecs.Info)
+                            if (kv.Key == v) arr.Add(TypeRow(kv.Value.TypeIndex, "exact"));
+                        foreach (var kv in Ecs.Info)
+                            if (kv.Key != v && (kv.Key & 0xFFFF) == (v & 0xFFFF) && arr.Count < 12) arr.Add(TypeRow(kv.Value.TypeIndex, "low16"));
+                    }
+                    return Ok(new JObject { ["types"] = arr, ["total"] = Ecs.Info.Count });
+                }
+                case "ecscleanup": return Ok(GuestPuppetSystem.DebugCleanup(em, a.Length > 1 ? int.Parse(a[1]) : 12));
+                case "ecsdestroy":
+                {
+                    var h = Ent(a[1]);
+                    var e = GuestPuppetSystem.Resolve(Mirror.WireKey(h.Index, h.Version));
+                    if (e == Entity.Null) return Err("no puppet for host unit " + a[1]);
+                    string before = Names(em, e);
+                    Ecs.Destroy(em, e);
+                    bool still = Ecs.Exists(em, e);
+                    var o = new JObject { ["e"] = $"{e.Index}:{e.Version}", ["exists"] = still, ["left"] = still ? Names(em, e) : "", ["before"] = before };
+                    if (still)
+                    {
+                        var tiLT = Ecs.Ti<LocalTransform>();
+                        o["has"] = Ecs.Has(em, e, tiLT);
+                        // the unchecked native lookup; the pointer is only looked at here
+                        byte* raw = (byte*)Ecs.PtrROKnown(em, e, tiLT);
+                        o["raw"] = "0x" + ((long)raw).ToString("X");
+                        o["readable"] = Readable(raw);
+                    }
+                    Plugin.Write($"test api: puppet {e.Index}:{e.Version} of host unit {a[1]} destroyed here, still in the map; entity exists {still}, components left: {o["left"]}, unchecked LocalTransform pointer {o["raw"]} readable {o["readable"]}");
+                    if (still && a.Length > 2 && a[2] == "apply")
+                    {
+                        GuestPuppetSystem.DebugWrite(em, e);
+                        o["applied"] = true;
+                    }
+                    return Ok(o);
+                }
             }
             return Menu(a);
         }
@@ -147,6 +221,16 @@ namespace DinaoCoop
                         else if (a[1] == "reset") { Ecs.Refused = 0; Ecs.SkippedDead = 0; Ecs.LastRefused = ""; GuestPuppetSystem.NoTransformSkips = 0; }
                         else return Err("ecsguard [on|off|reset]");
                     }
+                    return Ok(Counters());
+                case "ecsstop":
+                    if (Plugin.Role != Role.Guest) return Err("not a guest (role " + Plugin.Role + ")");
+                    Plugin.StopCoop("test: the guest's co-op ends");
+                    return Ok(Counters());
+                case "ecsrejoin":
+                    if (Plugin.Role == Role.Host) return Err("this is the host");
+                    if (Plugin.Role == Role.Guest) Plugin.StopCoop("test rejoin");
+                    CoopMenu.ResetGuestState();
+                    Plugin.StartCoop(Role.Guest, 0, false);
                     return Ok(Counters());
             }
             return null;
