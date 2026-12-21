@@ -1,4 +1,4 @@
-# DinaoCoop 0.4.8 (Unity 6.7) - install / uninstall
+# DinaoCoop 0.4.9 (Unity 6.7) - install / uninstall
 # Unofficial fan mod for "Diplomacy is Not an Option". Not affiliated with the developers or the publisher of the game.
 #
 # Usage: Installieren.cmd / Deinstallieren.cmd (or Install.cmd / Uninstall.cmd), or
@@ -34,6 +34,18 @@ $cpp2ilFiles = @("Cpp2IL.exe", "Cpp2IL.exe.config", "Cpp2IL.Core.dll", "LibCpp2I
 # libraries the three tools need; they are taken from files\BepInEx\core
 $coreDeps = @("AsmResolver.dll", "AsmResolver.DotNet.dll", "AsmResolver.PE.dll", "AsmResolver.PE.File.dll", "Iced.dll",
     "Il2CppInterop.Common.dll", "Il2CppInterop.Generator.dll", "Mono.Cecil.dll", "MonoMod.Backports.dll", "MonoMod.ILHelpers.dll")
+# 0.4.9: install, update and uninstall touch only our own files. BepInEx\DinaoCoop-files.txt lists them, one per line:
+#   D <folder>  a folder of the mod loader that is ours as a whole (other mods do not put files there)
+#   F <file>    one file of ours (the co-op mod, the loader start files, BepInEx.cfg, our logs)
+#   N <folder>  a folder this installer created (removed on uninstall, but only when it is empty)
+# Other mods in BepInEx\plugins, BepInEx\patchers and their files in BepInEx\config are never moved or deleted.
+$manifestRel = "BepInEx\DinaoCoop-files.txt"
+$ownDirs = @("dotnet", "BepInEx\core", "BepInEx\interop", "BepInEx\unity-libs", "BepInEx\cache")
+$newDirs = @("BepInEx", "BepInEx\plugins", "BepInEx\patchers", "BepInEx\config")
+# 0.4.0 to 0.4.8 wrote no list; they installed the folders above and these files
+$legacyFiles = @("winhttp.dll", "doorstop_config.ini", "BepInEx\config\BepInEx.cfg", "BepInEx\plugins\DinaoCoop.dll", "BepInEx\DinaoCoop-install.log")
+# written while the game runs (the co-op mod, the update button, BepInEx itself); removed on uninstall
+$runFiles = @("BepInEx\dinao_coop.log", "BepInEx\dinao_watchdog.log", "BepInEx\DinaoCoop-update-result.txt", "BepInEx\LogOutput.log", "BepInEx\ErrorLog.log")
 $stubDlls = 150      # stand-in DLLs Cpp2IL writes for this game version
 $unityStubDlls = 55  # of these, UnityEngine*.dll: input "unity-libs" of the generator
 $interopDlls = 150
@@ -131,6 +143,76 @@ function Invoke-Tool([string]$Exe, [string[]]$ToolArgs, [string]$Log, [string]$W
     return @{ Code = $p.ExitCode; Text = $text }
 }
 
+# a path from our list must stay inside the game folder: no drive, no leading "\", no ".."
+function Test-RelPath([string]$Rel) {
+    return [bool]($Rel -and $Rel -notmatch ':' -and -not $Rel.StartsWith("\") -and -not $Rel.StartsWith("/") -and (($Rel -split '[\\/]') -notcontains '..'))
+}
+
+# our files of the installed version: from BepInEx\DinaoCoop-files.txt, or (0.4.0 to 0.4.8 wrote no list) the fixed list of these versions
+function Read-OwnList([string]$GameDir) {
+    $l = @{ D = @(); F = @(); N = @(); Legacy = $false }
+    $m = Join-Path $GameDir $manifestRel
+    if (Test-Path -LiteralPath $m -PathType Leaf) {
+        foreach ($line in [IO.File]::ReadAllLines($m)) {
+            if ($line -notmatch '^([DFN]) (.+)$') { continue }
+            $k = $Matches[1]; $r = $Matches[2].Trim()
+            if (-not (Test-RelPath $r)) { continue }
+            # whole folders only from the fixed lists, so that a damaged list can never remove a folder of another mod
+            if ($k -eq "D" -and $ownDirs -notcontains $r) { continue }
+            if ($k -eq "N" -and $newDirs -notcontains $r) { continue }
+            $l[$k] += $r
+        }
+    } else {
+        $l.D = $ownDirs; $l.F = $legacyFiles; $l.N = $newDirs; $l.Legacy = $true
+    }
+    return $l
+}
+
+# removes the files of our list; files of other mods are not on it and stay where they are
+function Remove-Own([string]$GameDir, $List, [string[]]$Extra) {
+    foreach ($r in $List.D) {
+        $p = Join-Path $GameDir $r
+        if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force; Say "entfernt: $r" "removed: $r" }
+    }
+    foreach ($r in @($List.F) + @($Extra)) {
+        if (-not (Test-RelPath $r)) { continue }
+        $p = Join-Path $GameDir $r
+        if (Test-Path -LiteralPath $p -PathType Leaf) { Remove-Item -LiteralPath $p -Force; Say "entfernt: $r" "removed: $r" }
+    }
+    # the co-op mod itself, wherever it lies under plugins: no second copy may stay
+    $pl = Join-Path $GameDir "BepInEx\plugins"
+    if (Test-Path -LiteralPath $pl -PathType Container) {
+        foreach ($f in @(Get-ChildItem -LiteralPath $pl -Recurse -Force -File -Filter "DinaoCoop.dll")) {
+            Remove-Item -LiteralPath $f.FullName -Force; Say "entfernt: $($f.FullName.Substring($GameDir.Length + 1))" "removed: $($f.FullName.Substring($GameDir.Length + 1))"
+        }
+    }
+}
+
+# folders this installer created: removed only when nothing else is in them (deepest first)
+function Remove-EmptyNew([string]$GameDir, [string[]]$Dirs) {
+    foreach ($r in @($Dirs | Sort-Object { $_.Length } -Descending)) {
+        $p = Join-Path $GameDir $r
+        if ((Test-Path -LiteralPath $p -PathType Container) -and @(Get-ChildItem -LiteralPath $p -Force).Count -eq 0) { Remove-Item -LiteralPath $p -Force }
+    }
+}
+
+# moves the saved files back into the game folder. Where the player has put a file of the same name since the install,
+# the player's file stays and the saved one stays in the backup. Returns how many saved items could not go back.
+function Restore-Merge([string]$Src, [string]$Dst, [string]$Rel) {
+    $left = 0
+    foreach ($i in @(Get-ChildItem -LiteralPath $Src -Force)) {
+        $t = Join-Path $Dst $i.Name
+        $r = $i.Name; if ($Rel) { $r = "$Rel\$($i.Name)" }
+        if (-not (Test-Path -LiteralPath $t)) {
+            Move-Item -LiteralPath $i.FullName $t; Say "zurück: $r" "restored: $r"
+        } elseif ($i.PSIsContainer -and (Test-Path -LiteralPath $t -PathType Container)) {
+            $left += Restore-Merge $i.FullName $t $r
+            if (@(Get-ChildItem -LiteralPath $i.FullName -Force).Count -eq 0) { Remove-Item -LiteralPath $i.FullName -Force }
+        } else { $left++; Say "nicht zurück (dort liegt schon eine Datei): $r" "not restored (a file is already there): $r" Yellow }
+    }
+    return $left
+}
+
 if (-not $Game) { $Game = Find-Game }
 if (-not $Game -or -not (Test-Path (Join-Path $Game $exeName))) {
     Say "Spielordner nicht gefunden. Aufruf mit -Game `"<Ordner mit $exeName>`"." "Game folder not found. Call with -Game `"<folder with $exeName>`"." Red
@@ -153,16 +235,22 @@ if ($Uninstall) {
     # 0.4.8: the folder of the in-game update (downloaded package, helper script)
     $upd = Join-Path $Game "_dinaocoop-update"; if (Test-Path $upd) { Remove-Item -Recurse -Force $upd -ErrorAction SilentlyContinue }
     if (-not (Test-Path $backup)) {
-        Say "Co-op 0.4.8 ist hier nicht installiert (kein Ordner $backupName). Nichts geändert." "Co-op 0.4.8 is not installed here (no folder $backupName). Nothing changed." Yellow
+        Say "Co-op 0.4.9 ist hier nicht installiert (kein Ordner $backupName). Nichts geändert." "Co-op 0.4.9 is not installed here (no folder $backupName). Nothing changed." Yellow
         exit 0
     }
-    foreach ($n in $ours) {
-        $p = Join-Path $Game $n
-        if (Test-Path $p) { Remove-Item -Recurse -Force $p; Say "entfernt: $n" "removed: $n" }
+    # 0.4.9: only our files go; other mods (also ones added after the install) stay in BepInEx
+    $own = Read-OwnList $Game
+    Remove-Own $Game $own $runFiles
+    Remove-EmptyNew $Game $own.N
+    $left = Restore-Merge $backup $Game ""
+    if ($left -eq 0) { Remove-Item -Force -Recurse $backup }
+    else {
+        $rest = Join-Path $Game "$backupName-rest"
+        if (Test-Path $rest) { $rest = "$rest-" + (Get-Date -Format "yyyyMMdd-HHmmss") }
+        Move-Item -LiteralPath $backup $rest
+        Say "$left gesicherte Dateien blieben in $(Split-Path -Leaf $rest) (am selben Platz liegt jetzt eine neuere Datei)." "$left saved files stayed in $(Split-Path -Leaf $rest) (a newer file is now at the same place)." Yellow
     }
-    foreach ($i in Get-ChildItem -Force $backup) { Move-Item $i.FullName (Join-Path $Game $i.Name); Say "zurück: $($i.Name)" "restored: $($i.Name)" }
-    Remove-Item -Force -Recurse $backup
-    Say "Co-op 0.4.8 deinstalliert. Das Spiel ist wieder wie vorher." "Co-op 0.4.8 uninstalled. The game is as it was before." Green
+    Say "Co-op 0.4.9 deinstalliert. Das Spiel ist wieder wie vorher; andere Mods sind geblieben." "Co-op 0.4.9 uninstalled. The game is as it was before; other mods have stayed." Green
     exit 0
 }
 
@@ -209,7 +297,7 @@ function Stop-Failed([string]$DeText, [string]$EnText, [int]$Code) {
     Say "Das Spiel wurde nicht verändert." "The game was not changed."
     exit $Code
 }
-[IO.File]::WriteAllText($log, "DinaoCoop 0.4.8 install log`r`n")
+[IO.File]::WriteAllText($log, "DinaoCoop 0.4.9 install log`r`n")
 
 Say "Schritt 1 von 4: Cpp2IL liest deine Spieldateien (dauert etwa eine Minute) ..." "Step 1 of 4: Cpp2IL reads your game files (takes about a minute) ..."
 $oldEnv = @{ NO_COLOR = $env:NO_COLOR; TEMP = $env:TEMP; TMP = $env:TMP }
@@ -257,36 +345,66 @@ if (($diff.Count -gt 0 -or $extra.Count -gt 0) -and -not $Force) {
 Say "Brücken-DLLs gebaut und geprüft: $same von $($exp.Count) gleich der getesteten Fassung ($([int]$sw.Elapsed.TotalSeconds) s)." "Bridge DLLs built and checked: $same of $($exp.Count) equal to the tested set ($([int]$sw.Elapsed.TotalSeconds) s)."
 
 # --- 3. install ---
-# old files (e.g. BepInEx 5 of the 0.3.x mod for the old game) go into the backup folder, once
+# 0.4.9: only our own files are written over or removed. Other mods in BepInEx\plugins, BepInEx\patchers and
+# their files in BepInEx\config stay where they are, on the first install and on every update.
+$filesFull = (Get-Item -LiteralPath $files).FullName.TrimEnd("\")
+$pkgFiles = @(Get-ChildItem -LiteralPath $filesFull -Recurse -Force -File | ForEach-Object { $_.FullName.Substring($filesFull.Length + 1) })
+$inOwnDir = { param([string]$r) foreach ($d in $ownDirs) { if ($r.StartsWith($d + "\", [StringComparison]::OrdinalIgnoreCase)) { return $true } }; return $false }
+$pkgSingle = @($pkgFiles | Where-Object { -not (& $inOwnDir $_) })   # winhttp.dll, doorstop_config.ini, BepInEx.cfg, DinaoCoop.dll
+$oldN = @()
 if (-not (Test-Path $backup)) {
-    # the backup folder is also the "installed" marker, so it is created even when there is nothing to save
+    # first install. The backup folder is also the "installed" marker, so it is created even when there is nothing to save
     New-Item -ItemType Directory -Path $backup | Out-Null
-    foreach ($n in $ours + $oldOnly) {
-        $p = Join-Path $Game $n
-        if (Test-Path $p) {
-            Move-Item $p (Join-Path $backup $n)
-            Say "gesichert: $n -> $backupName\$n" "saved: $n -> $backupName\$n"
+    $core = Join-Path $Game "BepInEx\core"
+    if ((Test-Path $core) -and -not (Test-Path (Join-Path $core "BepInEx.Unity.IL2CPP.dll"))) {
+        # an older mod loader (BepInEx 5 of the co-op 0.3.x mod for the old game version): neither it nor its mods can
+        # run on this game version, so it is saved as a whole, as before 0.4.9
+        foreach ($n in $ours + $oldOnly) {
+            $p = Join-Path $Game $n
+            if (Test-Path $p) { Move-Item $p (Join-Path $backup $n); Say "gesichert: $n -> $backupName\$n" "saved: $n -> $backupName\$n" }
         }
+    } else {
+        # save only what this install writes over (a mod loader of the player, its logs, old files of 0.3.x)
+        $save = @($ownDirs) + $pkgSingle + @("BepInEx\LogOutput.log", "BepInEx\ErrorLog.log") + $oldOnly
+        $pl = Join-Path $Game "BepInEx\plugins"
+        if (Test-Path $pl -PathType Container) {
+            $save += @(Get-ChildItem -LiteralPath $pl -Recurse -Force -File -Filter "DinaoCoop.dll" | ForEach-Object { $_.FullName.Substring($Game.Length + 1) })
+        }
+        foreach ($r in @($save | Sort-Object -Unique)) {
+            $p = Join-Path $Game $r
+            if (-not (Test-Path -LiteralPath $p)) { continue }
+            $t = Join-Path $backup $r
+            $td = Split-Path -Parent $t; if (-not (Test-Path $td)) { New-Item -ItemType Directory -Path $td -Force | Out-Null }
+            Move-Item -LiteralPath $p $t
+            Say "gesichert: $r -> $backupName\$r" "saved: $r -> $backupName\$r"
+        }
+        # left by an install whose backup folder was deleted by hand: ours, not worth saving
+        foreach ($r in "BepInEx\DinaoCoop-install.log", $manifestRel) { $p = Join-Path $Game $r; if (Test-Path $p) { Remove-Item -Force $p } }
     }
 } else {
-    # reinstall / update: replace only our own files, keep the backup of the original ones and the logs
-    foreach ($n in "dotnet", "winhttp.dll", "doorstop_config.ini") { $p = Join-Path $Game $n; if (Test-Path $p) { Remove-Item -Recurse -Force $p } }
-    foreach ($n in "core", "interop", "plugins", "patchers", "unity-libs", "cache") { $p = Join-Path $Game "BepInEx\$n"; if (Test-Path $p) { Remove-Item -Recurse -Force $p } }
+    # reinstall / update (also from 0.4.0 to 0.4.8): remove the files of the installed version, keep the backup and the logs
+    $prev = Read-OwnList $Game
+    Remove-Own $Game $prev @()
+    $oldN = @($prev.N)
 }
-foreach ($n in $ours) {
-    $src = Join-Path $files $n; $dst = Join-Path $Game $n
-    if (Test-Path $src -PathType Container) {
-        # copy the contents (Copy-Item of a folder onto an existing folder would nest it)
-        if (-not (Test-Path $dst)) { New-Item -ItemType Directory -Path $dst | Out-Null }
-        Copy-Item -Recurse -Force (Join-Path $src "*") $dst
-    } else { Copy-Item -Force $src $dst }
+# folders that are not there now are created by this install (or by the mod loader later): removed on uninstall when empty
+$created = @($newDirs | Where-Object { -not (Test-Path -LiteralPath (Join-Path $Game $_) -PathType Container) })
+foreach ($r in $pkgFiles) {
+    $t = Join-Path $Game $r
+    $td = Split-Path -Parent $t; if (-not (Test-Path -LiteralPath $td)) { New-Item -ItemType Directory -Path $td -Force | Out-Null }
+    # BepInEx.cfg holds UpdateInteropAssemblies = false (the bridge DLLs come from this installer): always ours
+    Copy-Item -LiteralPath (Join-Path $filesFull $r) $t -Force
 }
-# the config holds UpdateInteropAssemblies = false (the bridge DLLs come from this installer): always ours
-Copy-Item -Force (Join-Path $files "BepInEx\config\BepInEx.cfg") (Join-Path $Game "BepInEx\config\BepInEx.cfg")
 Move-Item $out (Join-Path $Game "BepInEx\interop")
 Copy-Item -Force $log (Join-Path $Game "BepInEx\DinaoCoop-install.log")
+$ml = @("# DinaoCoop 0.4.9: the files of the co-op mod in this game folder. install.ps1 reads this list on update and uninstall.",
+    "# D = folder of the mod loader (ours as a whole), F = file, N = folder created by the install (removed when empty)")
+$ml += @($ownDirs | ForEach-Object { "D $_" })
+$ml += @($pkgSingle + @("BepInEx\DinaoCoop-install.log", $manifestRel) | ForEach-Object { "F $_" })
+$ml += @(@($oldN) + $created | Sort-Object -Unique | ForEach-Object { "N $_" })
+[IO.File]::WriteAllLines((Join-Path $Game $manifestRel), [string[]]$ml)
 Remove-Item -Recurse -Force $work
 $old = Join-Path $Game "DinaoCoop-install-fehler.log"; if (Test-Path $old) { Remove-Item -Force $old }
-Say "Co-op 0.4.8 installiert." "Co-op 0.4.8 installed." Green
+Say "Co-op 0.4.9 installiert. Andere Mods in BepInEx wurden nicht verändert." "Co-op 0.4.9 installed. Other mods in BepInEx were not changed." Green
 Say "Deinstallieren: Deinstallieren.cmd (stellt den alten Stand aus $backupName wieder her)." "Uninstall: Uninstall.cmd (restores the previous state from $backupName)."
 exit 0
