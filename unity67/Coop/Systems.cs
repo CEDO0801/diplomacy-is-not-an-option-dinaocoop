@@ -215,6 +215,7 @@ namespace DinaoCoop
                     case "cstate": CutSkipSync.States.Enqueue(msg); break;
                     case "cmap": case "cplay": case "winskip": case "cmapopen": case "hostmenu": CampaignFlow.Incoming.Enqueue(msg); break;
                     case "wind": WaveIndicatorSync.Incoming.Enqueue(msg); break;
+                    case "aud": AudioSync.Incoming.Enqueue(msg); break;
                     case "left":
                         // the guest went back to its menu: nothing to stream; it comes along with the next game
                         HostSnapshotSystem.GuestReady = false;
