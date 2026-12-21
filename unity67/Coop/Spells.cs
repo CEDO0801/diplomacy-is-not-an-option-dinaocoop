@@ -110,6 +110,9 @@ namespace DinaoCoop
             var st = Il2CppSystems.InputSystems.PlayerInputSystem.PlayerInputState;
             bool dirty = false;
             if (PingView.Blocks && Replay.GroundOverride == null) { st.isOverGui = true; dirty = true; }
+            // 0.4.7: the middle button is the game's camera rotation (mouse delta); while the ping wheel is open the mouse
+            // picks a direction and the camera stays still
+            if (PingView.WheelOpen) { st.mouseDelta = float2.zero; dirty = true; }
             if (Replay.ShiftOverride) { st.isShiftPress = true; dirty = true; }
             if (Replay.GroundOverride != null)
             {
