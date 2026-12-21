@@ -281,6 +281,8 @@ namespace DinaoCoop
                 GuestWatch();
             }
             catch (Exception ex) { Guard.Report("CoopMenu.Update", ex); }
+            try { ModUpdate.Tick(); }
+            catch (Exception ex) { Guard.Report("ModUpdate.Tick", ex); }
         }
 
         private void OnApplicationQuit()
@@ -442,6 +444,9 @@ namespace DinaoCoop
             _nameCopy = GuiCompat.Make(_name);
             _textGreen = GuiCompat.Make(_text, textColor: new Color(0.5f, 0.9f, 0.45f));
             _textGold = GuiCompat.Make(_text, textColor: new Color(0.95f, 0.8f, 0.4f));
+            _updGold = GuiCompat.Make(_textGold, alignment: TextAnchor.MiddleCenter, wordWrap: true);
+            _updText = GuiCompat.Make(_text, alignment: TextAnchor.MiddleRight, wordWrap: true);
+            _updGoldSmall = GuiCompat.Make(_textGold, fontSize: (int)(17 * s), alignment: TextAnchor.UpperRight, wordWrap: true);
             _cream = Tex(new Color(0f, 0f, 0f, 0.80f));
             _nBg = Tex(new Color(0.1f, 0.08f, 0.06f, 0.92f));
             _nGold = Tex(new Color(0.95f, 0.8f, 0.45f, 1f));
@@ -449,6 +454,7 @@ namespace DinaoCoop
             _nText = GuiCompat.Make(GUI.skin.label, fontSize: (int)(30 * s), font: font, alignment: TextAnchor.MiddleCenter, wordWrap: false, textColor: cream);
             _listBg = Tex(new Color(0.10f, 0.08f, 0.07f, 0.9f));
         }
+        private GUIStyle _updGold, _updText, _updGoldSmall;
         private GUIStyle _dimCenter, _dimRightSmall, _nameWrap, _headRight, _headCenter, _head26, _dimLeft, _dimRight, _dimWrap, _nameLeft, _nameCopy, _textGreen, _textGold;
 
         /// <summary>A button that the test driver can also press by its label.</summary>
@@ -562,6 +568,7 @@ namespace DinaoCoop
             GuiCompat.DrawTex(new Rect(x, y, w, h), _panelBg);
             GUI.Label(new Rect(x, y + h + 4 * s, w, 24 * s), "Co-op " + Plugin.Label, _dimRightSmall);
             Drawn.Add("version:" + Plugin.Label);
+            DrawMenuUpdateLine(x, y + h + (Plugin.Role == Role.Off && SteamBlocked != "" ? 80 : 28) * s, w, s);
             if (Plugin.Role == Role.Off)
             {
                 if (Btn(new Rect(x + 10 * s, y + 10 * s, w - 20 * s, 44 * s), Txt.CoopButton, _small)) OpenPage();
@@ -581,6 +588,88 @@ namespace DinaoCoop
             GUI.Label(new Rect(x + 12 * s, y + 8 * s, w - 24 * s, 54 * s + extra), line, _nameWrap);
             if (Btn(new Rect(x + 10 * s, y + 66 * s + extra, w - 20 * s, 44 * s), Txt.CoopPageButton, _small)) OpenPage();
         }
+
+        /// <summary>0.4.8: one gold line under the main-menu box when the game is another version or a new mod is out.</summary>
+        private void DrawMenuUpdateLine(float x, float y, float w, float s)
+        {
+            string line = ModUpdate.GameChanged ? Txt.UpdGameChanged.F(ModUpdate.TestedBuild, BuildText())
+                : ModUpdate.St == ModUpdate.State.Available || ModUpdate.St == ModUpdate.State.Ready ? Txt.UpdAvailableMenu.F(ModUpdate.Latest) : "";
+            if (line == "") return;
+            GUI.Label(new Rect(x, y, w, 90 * s), line, _updGoldSmall);
+            if (Event.current.type == EventType.Repaint) Drawn.Add("updmenu:" + line);
+        }
+
+        private static string BuildText() => ModUpdate.ShownBuild > 0 ? ModUpdate.ShownBuild.ToString() : Txt.UpdBuildUnknown.S;
+
+        /// <summary>0.4.8: top of the co-op page: the standing note (game update = update the mod first), a warning when
+        /// the game is not the version this mod was tested on, and the update line with its buttons.</summary>
+        private void DrawUpdateBlock(float W, float cx, float s)
+        {
+            bool rep = Event.current.type == EventType.Repaint;
+            GUI.Label(new Rect(40 * s, 14 * s, W - 80 * s, 26 * s), Txt.UpdGeneral.S, _dimCenter);
+            if (rep) Drawn.Add("updgeneral:" + Txt.UpdGeneral.S);
+            bool changed = ModUpdate.GameChanged;
+            if (changed)
+            {
+                string warn = Txt.UpdGameChanged.F(ModUpdate.TestedBuild, BuildText());
+                GUI.Label(new Rect(40 * s, 42 * s, W - 80 * s, 44 * s), warn, _updGold);
+                if (rep) Drawn.Add("updwarn:" + warn);
+            }
+            var st = ModUpdate.St;
+            string line;
+            switch (st)
+            {
+                case ModUpdate.State.Checking: line = Txt.UpdChecking.S; break;
+                case ModUpdate.State.Current: line = Txt.UpdCurrent.F(Plugin.Version); break;
+                case ModUpdate.State.Available: line = Txt.UpdAvailable.F(ModUpdate.Latest, Plugin.Version); break;
+                case ModUpdate.State.CheckFailed: line = Txt.UpdNoInfo.S; break;
+                case ModUpdate.State.RateLimited: line = Txt.UpdRateLimited.S; break;
+                case ModUpdate.State.Downloading: line = Txt.UpdDownloading.F(ModUpdate.Percent); break;
+                case ModUpdate.State.Ready: line = Txt.UpdReady.F(ModUpdate.Latest); break;
+                case ModUpdate.State.BadSha: line = Txt.UpdBadSha.S; break;
+                case ModUpdate.State.Failed: line = Txt.UpdFailed.F(ModUpdate.LastError); break;
+                default: line = ""; break;
+            }
+            bool page = changed || st == ModUpdate.State.Available || st == ModUpdate.State.BadSha || st == ModUpdate.State.Failed;
+            bool upd = ModUpdate.CanDownload, quit = st == ModUpdate.State.Ready;
+            float by = 92 * s, bh = 52 * s, right = cx + 760 * s;
+            float bx = right;
+            if (page) bx -= 380 * s;
+            if (upd || quit) bx -= 230 * s;
+            if (line != "")
+            {
+                bool gold = st == ModUpdate.State.Available || st == ModUpdate.State.Ready || st == ModUpdate.State.BadSha || st == ModUpdate.State.Failed;
+                GUI.Label(new Rect(cx - 860 * s, by - 6 * s, bx - 20 * s - (cx - 860 * s), bh + 12 * s), line, gold ? _updGoldRight() : _updText);
+                if (rep) Drawn.Add("upd:" + st + ":" + line);
+            }
+            float b = bx;
+            if (upd)
+            {
+                if (Btn(new Rect(b, by, 210 * s, bh), Txt.UpdButton, _small))
+                {
+                    if (Plugin.Role != Role.Off) { Plugin.Write("co-op page: update refused, a co-op session runs"); Notice(Txt.UpdSessionBlock.S, 4f); }
+                    if (Plugin.Role == Role.Off || !Features.On("updsession"))
+                    {
+                        string r = ModUpdate.StartDownload();
+                        if (r == "session") Notice(Txt.UpdSessionBlock.S, 4f);
+                    }
+                }
+                b += 230 * s;
+            }
+            else if (quit)
+            {
+                if (Btn(new Rect(b, by, 210 * s, bh), Txt.UpdQuitButton, _small))
+                {
+                    Plugin.Write("co-op page: quit for the update");
+                    Application.Quit();
+                }
+                b += 230 * s;
+            }
+            if (page && Btn(new Rect(b, by, 360 * s, bh), Txt.UpdPageButton, _small)) ModUpdate.OpenPage();
+        }
+
+        private GUIStyle _updGoldR;
+        private GUIStyle _updGoldRight() => _updGoldR ??= GuiCompat.Make(_textGold, alignment: TextAnchor.MiddleRight, wordWrap: true);
 
         private string MenuLine()
         {
@@ -610,8 +699,9 @@ namespace DinaoCoop
             // press (see EscGuard), and IMGUI's own event is used up.
             bool esc = (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape) || Inp.GetKeyDown(KeyCode.Escape);
             if (esc) { EscFrame = UnityEngine.Time.frameCount; if (Event.current.type == EventType.KeyDown) Event.current.Use(); Plugin.Write("co-op page: Esc"); ClosePage(); return; }
-            // name row
             float cx = W / 2f;
+            DrawUpdateBlock(W, cx, s);
+            // name row
             GUI.Label(new Rect(cx - 400 * s, 160 * s, 250 * s, 58 * s), Txt.YourName.S, _headRight);
             GuiCompat.DrawTex(new Rect(cx - 130 * s, 160 * s, 480 * s, 58 * s), _btnN);
             GUI.Label(new Rect(cx - 130 * s, 160 * s, 480 * s, 58 * s), PartnerView.MyName(), _headCenter);

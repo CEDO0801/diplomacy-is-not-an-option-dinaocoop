@@ -190,6 +190,36 @@ namespace DinaoCoop
         public static readonly L PingUpgrade = new L("Als Nächstes aufwerten", "Upgrade this next");
         public static readonly L PingCancel = new L("Abbrechen", "Cancel");
 
+        // 0.4.8: update check and game version
+        public static readonly L UpdGeneral = new L(
+            "Hinweis: Bekommt das Spiel ein Update, muss zuerst die Co-op-Mod aktualisiert werden.",
+            "Note: when the game gets an update, the co-op mod has to be updated first.");
+        public static readonly L UpdGameChanged = new L(
+            "Spiel wurde aktualisiert – Mod-Update abwarten/installieren! Diese Mod ist für Spielversion {0} (Steam-Build), gerade läuft {1}.",
+            "The game was updated – wait for/install a mod update! This mod is made for game version {0} (Steam build), running now: {1}.");
+        public static readonly L UpdBuildUnknown = new L("eine andere", "a different one");
+        public static readonly L UpdChecking = new L("Suche nach einer neuen Mod-Version ...", "Looking for a new mod version ...");
+        public static readonly L UpdCurrent = new L("Die Co-op-Mod ist aktuell ({0}).", "The co-op mod is up to date ({0}).");
+        public static readonly L UpdAvailable = new L("Neue Co-op-Mod-Version {0} ist da (du hast {1}).", "New co-op mod version {0} is out (you have {1}).");
+        public static readonly L UpdAvailableMenu = new L("Neue Mod-Version {0} – siehe Co-op-Seite", "New mod version {0} – see the co-op page");
+        public static readonly L UpdNoInfo = new L("Keine Update-Info (kein Internet?).", "No update info (no internet?).");
+        public static readonly L UpdRateLimited = new L("Keine Update-Info (GitHub-Limit), später erneut.", "No update info (GitHub limit), try again later.");
+        public static readonly L UpdDownloading = new L("Update wird geladen ... {0} %", "Downloading update ... {0} %");
+        public static readonly L UpdReady = new L(
+            "Update {0} geladen und geprüft. Es wird installiert, sobald du das Spiel beendest – danach Spiel neu starten.",
+            "Update {0} downloaded and checked. It is installed when you quit the game – then start the game again.");
+        public static readonly L UpdBadSha = new L(
+            "Update abgebrochen: Die Prüfsumme des Pakets stimmt nicht. Nichts installiert.",
+            "Update stopped: the package checksum does not match. Nothing was installed.");
+        public static readonly L UpdFailed = new L("Update fehlgeschlagen: {0}", "Update failed: {0}");
+        public static readonly L UpdSessionBlock = new L("Update nur ohne laufende Co-op-Sitzung.", "Update only without a running co-op session.");
+        public static readonly L UpdInstalled = new L("Co-op-Mod auf {0} aktualisiert.", "Co-op mod updated to {0}.");
+        public static readonly L UpdInstallFailed = new L("Mod-Update fehlgeschlagen (Code {0}). Bitte von der Download-Seite installieren.",
+            "Mod update failed (code {0}). Please install it from the download page.");
+        public static readonly L UpdButton = new L("UPDATE", "UPDATE");
+        public static readonly L UpdPageButton = new L("DOWNLOAD-SEITE ÖFFNEN", "OPEN DOWNLOAD PAGE");
+        public static readonly L UpdQuitButton = new L("SPIEL BEENDEN", "QUIT GAME");
+
         private static L[] _all;
 
         /// <summary>A stored text (status, error) in the language shown now: a table text set in the other language is
