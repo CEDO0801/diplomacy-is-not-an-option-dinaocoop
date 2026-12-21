@@ -345,7 +345,7 @@ namespace DinaoCoop
             o["me"] = PartnerView.MyName(); o["role"] = Plugin.Role.ToString();
             float bar = -1; try { bar = (float)NlBarRight.Invoke(null, null); } catch (Exception) { }
             o["bar"] = bar; o["sw"] = Screen.width;
-            o["barLogged"] = (bool)NlBarLogged.GetValue(null);
+            o["barLogged"] = NlBarLogged != null && (bool)NlBarLogged.GetValue(null); // _barLogged left NetList in 0.4.6 (941ab4f)
             bool on = NlOn != null && (bool)NlOn.Invoke(null, null), ig = NlInGame != null && (bool)NlInGame.Invoke(null, null);
             o["gate"] = NetList.Visible && on && ig && !PartnerView.WindowOpen(); // OnGUI draws only then
             return Ok(o);
