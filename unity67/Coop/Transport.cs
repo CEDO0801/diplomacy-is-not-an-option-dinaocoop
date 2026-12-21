@@ -169,11 +169,16 @@ namespace DinaoCoop
             }
         }
 
+        /// <summary>0.4.6 test fault (TestMode command "rstop sendhold"): the send thread writes nothing until this
+        /// Environment.TickCount64 value, like a slow uplink. 0 = off (always, outside tests).</summary>
+        internal static long TestHoldUntil;
+
         private void SendLoop()
         {
             while (!_closed)
             {
                 _outboxSignal.WaitOne(100);
+                while (TestHoldUntil > 0 && !_closed && Environment.TickCount64 < TestHoldUntil) Thread.Sleep(5);
                 while (_outbox.TryDequeue(out var frame))
                 {
                     Interlocked.Add(ref _queuedBytes, -frame.Length);

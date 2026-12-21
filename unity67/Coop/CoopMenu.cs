@@ -496,10 +496,15 @@ namespace DinaoCoop
             if (!menu && PageOpen) PageOpen = false;
             // the game's Esc (MainMenu.OnCancel = UI cancel through the EventSystem) must not act on the press that closed
             // the page: keep the EventSystem off for that frame and the next one (0.4.1 #19)
-            BlockGameMenu(menu && (PageOpen || UnityEngine.Time.frameCount <= EscFrame + 1));
+            // 0.4.6 ui: in the game's pause menu the host gets a small co-op box (stop hosting / host again); while the
+            // mouse is over it the game's buttons under it do not take the click
+            bool gameBox = !menu && GameBoxWanted(scene);
+            if (!gameBox) _gameBox = Rect.zero;
+            BlockGameMenu(menu && (PageOpen || UnityEngine.Time.frameCount <= EscFrame + 1) || gameBox && _gameBox.Contains(Event.current.mousePosition));
             if (menu && PageOpen) DrawPage();
             else if (menu) DrawMenu();
             else if (Plugin.Role != Role.Off) DrawStatusLine();
+            if (gameBox) DrawGameBox();
             if (_notice != "" && UnityEngine.Time.realtimeSinceStartup < _noticeUntil) DrawNotice();
             if (Event.current.type == EventType.Repaint) { _buttons = string.Join("|", Drawn); if (_press != null && !Drawn.Exists(d => d.ToUpperInvariant() == _press) && !DrawnOther.Contains(_press)) { Plugin.Write($"co-op page: no button \"{_press}\""); _press = null; } }
         }
@@ -696,7 +701,58 @@ namespace DinaoCoop
                 GuiCompat.EndScrollView();
             }
             if (Status != "") GUI.Label(new Rect(x, p.yMax - 160 * s, w, 60 * s), Txt.Now(Status), _text);
-            if (Btn(new Rect(x, p.yMax - 96 * s, w, 70 * s), Txt.ContinueToGame, _big)) ClosePage();
+            if (Btn(new Rect(x, p.yMax - 96 * s, w * 0.58f, 70 * s), Txt.ContinueToGame, _big)) ClosePage();
+            StopButton(new Rect(x + w * 0.60f, p.yMax - 96 * s, w * 0.40f, 70 * s), _small); // 0.4.6 ui
+        }
+
+        // ---- 0.4.6 (worker ui): stop hosting, host again
+
+        private static float _stopAskUntil;
+        private static Rect _gameBox;
+
+        /// <summary>Host: the first click asks, the second (within 4 s) stops hosting (as the kick button).</summary>
+        private static void StopButton(Rect r, GUIStyle st)
+        {
+            bool ask = UnityEngine.Time.realtimeSinceStartup < _stopAskUntil;
+            if (Btn(r, ask ? Txt.StopHostingConfirm : Txt.StopHosting, st))
+            {
+                if (!ask) _stopAskUntil = UnityEngine.Time.realtimeSinceStartup + 4f;
+                else { _stopAskUntil = 0f; Plugin.Write("co-op menu: stop hosting -> " + Peer.StopHosting()); }
+            }
+            if (Event.current.type == EventType.Repaint) Drawn.Add(ask ? "stophost:ask" : "stophost:button");
+        }
+
+        /// <summary>The game's pause menu (Esc) is open in a running game, and this PC hosts or stopped hosting in it.</summary>
+        private static bool GameBoxWanted(string scene)
+        {
+            if (scene != "GameWorld" || UI.LoadingProgressBar.inProgress) return false;
+            if (Plugin.Role != Role.Host && !Peer.StoppedHere) return false;
+            try { return Il2CppSystems.GameStateSystems.GameState.UIState.mainMenuOpened; }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>In-game co-op box on the right (where the main-menu box sits): the host's state and STOP HOSTING;
+        /// after the stop "Hosting stopped" and HOST AGAIN.</summary>
+        private void DrawGameBox()
+        {
+            float s = _scale, w = 340 * s, h = 120 * s, x = Screen.width - w - 24, y = Screen.height * 0.36f;
+            _gameBox = new Rect(x, y, w, h);
+            GuiCompat.DrawTex(_gameBox, _panelBg);
+            GUI.Label(new Rect(x, y + h + 4 * s, w, 24 * s), "Co-op " + Plugin.Label, _dimRightSmall);
+            var line = new Rect(x + 12 * s, y + 8 * s, w - 24 * s, 54 * s);
+            var btn = new Rect(x + 10 * s, y + 66 * s, w - 20 * s, 44 * s);
+            if (Plugin.Role == Role.Host)
+            {
+                GUI.Label(line, MenuLine(), _nameWrap);
+                StopButton(btn, _small);
+            }
+            else
+            {
+                GUI.Label(line, Txt.HostingStopped.S, _nameWrap);
+                if (Btn(btn, Txt.HostAgain, _small)) Plugin.Write("co-op menu: host again -> " + Peer.HostAgain());
+                if (Event.current.type == EventType.Repaint) Drawn.Add("hostagain:button");
+            }
+            if (Event.current.type == EventType.Repaint) Drawn.Add("gamebox");
         }
 
         /// <summary>Scroll fallback (GuiCompat.ScrollClipActive false, the GUIClip push is missing): rows are drawn in

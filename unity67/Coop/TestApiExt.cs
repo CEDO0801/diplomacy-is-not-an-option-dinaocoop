@@ -13,10 +13,10 @@ namespace DinaoCoop
     internal static class TestApiExt
     {
         internal static string Handle(World w, EntityManager em, string[] a)
-            => TestApiUi.Handle(w, em, a) ?? TestApiBuild.Handle(w, em, a) ?? TestApiUnits.Handle(w, em, a) ?? TestApiSession.Handle(w, em, a) ?? TestApiParity.Handle(w, em, a) ?? TestApiParity2.Handle(w, em, a) ?? TestApiSteam.Handle(w, em, a) ?? TestApi045.Handle(w, em, a) ?? TestApi046.Handle(w, em, a) ?? TestApiAudio.Handle(w, em, a);
+            => TestApiUi.Handle(w, em, a) ?? TestApiBuild.Handle(w, em, a) ?? TestApiUnits.Handle(w, em, a) ?? TestApiSession.Handle(w, em, a) ?? TestApiParity.Handle(w, em, a) ?? TestApiParity2.Handle(w, em, a) ?? TestApiSteam.Handle(w, em, a) ?? TestApi045.Handle(w, em, a) ?? TestApi046.Handle(w, em, a) ?? TestApiAudio.Handle(w, em, a) ?? TestApi046ui.Handle(w, em, a);
 
         internal static string Menu(string[] a)
-            => TestApiUi.Menu(a) ?? TestApiBuild.Menu(a) ?? TestApiUnits.Menu(a) ?? TestApiSession.Menu(a) ?? TestApiParity.Menu(a) ?? TestApiParity2.Menu(a) ?? TestApiSteam.Menu(a) ?? TestApi045.Menu(a) ?? TestApi046.Menu(a) ?? TestApiAudio.Menu(a);
+            => TestApiUi.Menu(a) ?? TestApiBuild.Menu(a) ?? TestApiUnits.Menu(a) ?? TestApiSession.Menu(a) ?? TestApiParity.Menu(a) ?? TestApiParity2.Menu(a) ?? TestApiSteam.Menu(a) ?? TestApi045.Menu(a) ?? TestApi046.Menu(a) ?? TestApiAudio.Menu(a) ?? TestApi046ui.Menu(a);
 
         internal static string Err(string e) => new JObject { ["ok"] = false, ["error"] = e }.ToString(Formatting.None);
         internal static float F(string s) => float.Parse(s, CultureInfo.InvariantCulture);
