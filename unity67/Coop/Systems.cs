@@ -224,6 +224,7 @@ namespace DinaoCoop
                     case "research": ResearchSync.Incoming.Enqueue(msg); break;
                     case "who": Peer.Received(msg); break; // 0.4.5 W1/W2
                     case "kick": Peer.KickPending = true; break;
+                    case "stophost": if (Features.On("stophostmsg")) Peer.StopPending = true; break; // 0.4.6 ui
                     case "rwin": ResearchWindowSync.Received(msg); break;
                     case "cpause": CutSkipSync.PauseWish(msg); break; // z15h: the guest's cutscene pause
                     case "sel": SelectionHandoff.Incoming.Enqueue(msg); break;

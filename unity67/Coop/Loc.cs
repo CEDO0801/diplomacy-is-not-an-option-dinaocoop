@@ -151,6 +151,14 @@ namespace DinaoCoop
         public static readonly L LineGuestOf = new L("Co-op: Spiel von {0}", "Co-op: {0}'s game");
         public static readonly L CodeHint = new L("Code hier eingeben", "Type the code here");
 
+        // 0.4.6 (worker ui): the host ends the session and plays on alone
+        public static readonly L StopHosting = new L("HOSTEN BEENDEN", "STOP HOSTING");
+        public static readonly L StopHostingConfirm = new L("WIRKLICH BEENDEN?", "REALLY STOP?");
+        public static readonly L HostAgain = new L("WIEDER HOSTEN", "HOST AGAIN");
+        public static readonly L HostStoppedHosting = new L("Der Host hat das Hosten beendet.", "The host stopped hosting.");
+        public static readonly L HostingStopped = new L("Hosten beendet. Du spielst allein weiter.", "Hosting stopped. You play on alone.");
+        public static readonly L HostingAgain = new L("Du hostest wieder. Dein Freund kann beitreten.", "You are hosting again. Your friend can join.");
+
         // F10 connection list
         public static readonly L You = new L("du", "you");
         public static readonly L YouTag = new L("  (du)", "  (you)");
