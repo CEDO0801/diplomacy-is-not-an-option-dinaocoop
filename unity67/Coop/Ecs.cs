@@ -11,6 +11,8 @@
 //   - LocalTransform: read, change, write (Ecs.Get, change Position, Ecs.Set). new LocalTransform{Position=p} has Scale 0.
 //   - Interop structs: new T() instead of default(T).
 //   - No own SystemBase, no ClassInjector on ECS types.
+//   - 0.4.6 guard: every access here first asks the game whether the entity has the component and throws
+//     EcsMissingException if not (see "guard" below). Ask Has/TryGet first where a missing component is normal.
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -25,6 +27,16 @@ namespace DinaoCoop
     /// BlobAssetReference&lt;T&gt;). Same layout as the game; Ecs.Ti&lt;T&gt;() looks up the game type by this name and checks the size.</summary>
     [AttributeUsage(AttributeTargets.Struct)]
     public sealed class EcsNameAttribute : Attribute { public readonly string Name; public EcsNameAttribute(string name) { Name = name; } }
+
+    /// <summary>0.4.6 crash fix: thrown by Ecs INSTEAD of a native raw call that would read or write outside the entity's
+    /// chunk (the entity is gone, or it does not have the component). A normal managed exception: callers can catch it.</summary>
+    public sealed class EcsMissingException : InvalidOperationException
+    {
+        public readonly Entity Entity; public readonly bool Alive; public readonly string What;
+        public EcsMissingException(Entity e, bool alive, string what)
+            : base(alive ? $"entity {e.Index}:{e.Version} has no {what}" : $"entity {e.Index}:{e.Version} does not exist ({what})")
+        { Entity = e; Alive = alive; What = what; }
+    }
 
     public static unsafe class Ecs
     {
@@ -198,16 +210,99 @@ namespace DinaoCoop
         public static ComponentType RW<T>() where T : unmanaged => RW(Ti<T>());
         public static ComponentType Excl<T>() where T : unmanaged => Excl(Ti<T>());
 
+        // ------------------------------------------------------------------ guard (0.4.6 crash fix)
+        // The game's native Raw calls check NOTHING in a player build (disassembly of GameAssembly, game 1.0.223):
+        // ChunkDataUtility.GetComponentDataWithTypeRO/RW searches the entity's archetype for the type; not found gives
+        // index -1, and the result is chunk + 0x40 + Offsets[-1] + SizeOfs[-1] * row = a pointer up to 2 GB away from the
+        // chunk. SetComponentDataRaw copies to that pointer, the buffer calls read a header there. A read usually faults:
+        // .NET 6 turns an access violation in managed code into a fail-fast, no catch block sees it (owner's guest crash
+        // 2026-12-20 23:31, coreclr ProcessCLRException -> EEPolicy::HandleFatalError; the read was LocalTransform of a
+        // puppet without one in GuestPuppetSystem.ReadFields). A write that does not fault damages other ECS memory and
+        // the game dies later somewhere else. Under Mono (0.3.x) Unity's checked calls threw instead; the catch blocks
+        // written for that ("puppet write skipped") stopped working with the 0.4.0 port.
+        // So: ask HasComponentRaw first (it checks Exists itself) and throw a managed exception instead of the call.
+        // Structural calls on an entity that is gone: Add and Instantiate throw, Remove/Destroy/SetEnabled do nothing.
+        /// <summary>Test switch (mutation check, test API "ecsguard off", DINAO_COOP_OFF=ecsguard): off = the unchecked
+        /// calls of 0.4.0-0.4.5.</summary>
+        public static bool GuardOn = Features.On("ecsguard");
+        /// <summary>Accesses refused (thrown) and structural calls skipped since the process started.</summary>
+        public static long Refused, SkippedDead;
+        public static string LastRefused = "";
+        static readonly Dictionary<string, int> _guardSeen = new();
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        static void Need(EntityManager* em, Entity e, TypeIndex ti)
+        {
+            if (_has(em, e, ti, _hasMI) == 0 && GuardOn) Missing(em, e, ti);
+        }
+
+        static bool Live(EntityManager* em, Entity e) => e.m_RawData != 0 && _exists(em, e, _existsMI) != 0;
+
+        /// <summary>Log the 1st to 3rd case per kind with the mod's call stack, then the 4th, 8th, 16th ...</summary>
+        static void GuardLog(string kind, string text)
+        {
+            _guardSeen.TryGetValue(kind, out int n);
+            _guardSeen[kind] = ++n;
+            LastRefused = text;
+            if (n > 3 && (n & (n - 1)) != 0) return;
+            string at = "";
+            if (n <= 3)
+                try
+                {
+                    var st = new System.Diagnostics.StackTrace(2, false);
+                    var sb = new System.Text.StringBuilder();
+                    for (int i = 0, shown = 0; i < st.FrameCount && shown < 6; i++)
+                    {
+                        var m = st.GetFrame(i)?.GetMethod();
+                        if (m == null || m.DeclaringType == typeof(Ecs)) continue;
+                        sb.Append(shown++ == 0 ? " at " : " < ").Append(m.DeclaringType?.Name).Append('.').Append(m.Name);
+                    }
+                    at = sb.ToString();
+                }
+                catch (Exception) { }
+            Plugin.Write($"Ecs guard: {text} (case {n} of this kind){at}");
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static void Missing(EntityManager* em, Entity e, TypeIndex ti)
+        {
+            bool alive = Live(em, e);
+            var ex = new EcsMissingException(e, alive, Name(ti));
+            Refused++;
+            GuardLog((alive ? "no " : "gone ") + Name(ti), "refused, " + ex.Message);
+            throw ex;
+        }
+
+        /// <summary>For Add/Instantiate: the entity must exist.</summary>
+        static void NeedLive(EntityManager* em, Entity e, string op, int ti = 0)
+        {
+            if (!GuardOn || Live(em, e)) return;
+            if (ti != 0) { var t = new TypeIndex(); t.Value = ti; op += " " + Name(t); }
+            var ex = new EcsMissingException(e, false, op);
+            Refused++;
+            GuardLog("gone " + op, "refused, " + ex.Message);
+            throw ex;
+        }
+
+        /// <summary>For Remove/Destroy/SetEnabled: false = the entity is gone, there is nothing to do.</summary>
+        static bool LiveOrSkip(EntityManager* em, Entity e, string op)
+        {
+            if (!GuardOn || Live(em, e)) return true;
+            SkippedDead++;
+            GuardLog("skip " + op, $"{op} skipped, entity {e.Index}:{e.Version} does not exist");
+            return false;
+        }
+
         // ------------------------------------------------------------------ entities and components
         public static bool Exists(EntityManager em, Entity e) => e.m_RawData != 0 && _exists(&em, e, _existsMI) != 0;
-        public static void Destroy(EntityManager em, Entity e) => _destroy(&em, e, _destroyMI);
+        public static void Destroy(EntityManager em, Entity e) { if (LiveOrSkip(&em, e, "Destroy")) _destroy(&em, e, _destroyMI); }
         public static void Destroy(EntityManager em, Query q) { foreach (var e in q.Entities(em)) Destroy(em, e); }
         public static void Destroy(EntityManager em, QueryAny q) { foreach (var e in q.Entities(em)) Destroy(em, e); }
-        public static Entity Instantiate(EntityManager em, Entity prefab) => _inst(&em, prefab, _instMI);
+        public static Entity Instantiate(EntityManager em, Entity prefab) { NeedLive(&em, prefab, "Instantiate"); return _inst(&em, prefab, _instMI); }
         public static void CompleteAllJobs(EntityManager em) => _complete(&em, _completeMI);
         /// <summary>Adds or removes the Disabled tag (same as em.SetEnabled).</summary>
-        public static void SetEnabled(EntityManager em, Entity e, bool on) => _setEnabled(&em, e, on ? (byte)1 : (byte)0, _setEnabledMI);
-        public static void SetComponentEnabled(EntityManager em, Entity e, TypeIndex ti, bool on) => _setCompEnabled(&em, e, RW(ti), on ? (byte)1 : (byte)0, _setCompEnabledMI);
+        public static void SetEnabled(EntityManager em, Entity e, bool on) { if (LiveOrSkip(&em, e, "SetEnabled")) _setEnabled(&em, e, on ? (byte)1 : (byte)0, _setEnabledMI); }
+        public static void SetComponentEnabled(EntityManager em, Entity e, TypeIndex ti, bool on) { Need(&em, e, ti); _setCompEnabled(&em, e, RW(ti), on ? (byte)1 : (byte)0, _setCompEnabledMI); }
 
         public static Entity Create(EntityManager em, params ComponentType[] types)
         {
@@ -227,47 +322,58 @@ namespace DinaoCoop
             return r;
         }
 
+        /// <summary>False also for an entity that does not exist (the native call checks Exists first).</summary>
         public static bool Has(EntityManager em, Entity e, TypeIndex ti) => _has(&em, e, ti, _hasMI) != 0;
-        public static void Add(EntityManager em, Entity e, TypeIndex ti) => _add(&em, e, ti, _addMI);
-        public static void Remove(EntityManager em, Entity e, TypeIndex ti) => _remove(&em, e, ti, _removeMI);
-        /// <summary>Pointer to the component data in its chunk (read only). Valid until the next structural change.</summary>
-        public static void* PtrRO(EntityManager em, Entity e, TypeIndex ti) => _ro(&em, e, ti, _roMI);
-        /// <summary>Pointer for writing in place (bumps the change version). Valid until the next structural change.</summary>
-        public static void* PtrRW(EntityManager em, Entity e, TypeIndex ti) => _rw(&em, e, ti, _rwMI);
-        public static void SetRaw(EntityManager em, Entity e, TypeIndex ti, void* data, int size) => _set(&em, e, ti, data, size, _setMI);
+        public static void Add(EntityManager em, Entity e, TypeIndex ti) { NeedLive(&em, e, "Add", ti.Value); _add(&em, e, ti, _addMI); }
+        public static void Remove(EntityManager em, Entity e, TypeIndex ti) { if (LiveOrSkip(&em, e, "Remove")) _remove(&em, e, ti, _removeMI); }
+        /// <summary>Pointer to the component data in its chunk (read only). Valid until the next structural change.
+        /// Throws EcsMissingException when the entity does not have the component.</summary>
+        public static void* PtrRO(EntityManager em, Entity e, TypeIndex ti) { Need(&em, e, ti); return _ro(&em, e, ti, _roMI); }
+        /// <summary>Pointer for writing in place (bumps the change version). Valid until the next structural change.
+        /// Throws EcsMissingException when the entity does not have the component.</summary>
+        public static void* PtrRW(EntityManager em, Entity e, TypeIndex ti) { Need(&em, e, ti); return _rw(&em, e, ti, _rwMI); }
+        public static void SetRaw(EntityManager em, Entity e, TypeIndex ti, void* data, int size) { Need(&em, e, ti); _set(&em, e, ti, data, size, _setMI); }
+
+        /// <summary>Hot loops only: the UNCHECKED calls. Allowed only right after Has(em, e, ti) returned true for this
+        /// entity and type, with no structural change (Add/Remove/Destroy/Instantiate/SetEnabled) in between.</summary>
+        internal static void* PtrROKnown(EntityManager em, Entity e, TypeIndex ti) => _ro(&em, e, ti, _roMI);
+        /// <summary>See PtrROKnown.</summary>
+        internal static void SetKnown<T>(EntityManager em, Entity e, TypeIndex ti, T v) where T : unmanaged => _set(&em, e, ti, &v, sizeof(T), _setMI);
 
         public static bool Has<T>(EntityManager em, Entity e) where T : unmanaged => Has(em, e, Ti<T>());
-        public static T Get<T>(EntityManager em, Entity e) where T : unmanaged => *(T*)PtrRO(em, e, Ti<T>());
-        public static T* Ptr<T>(EntityManager em, Entity e) where T : unmanaged => (T*)PtrRW(em, e, Ti<T>());
-        public static void Set<T>(EntityManager em, Entity e, T v) where T : unmanaged => _set(&em, e, Ti<T>(), &v, sizeof(T), _setMI);
+        public static T Get<T>(EntityManager em, Entity e) where T : unmanaged { var ti = Ti<T>(); Need(&em, e, ti); return *(T*)_ro(&em, e, ti, _roMI); }
+        public static T* Ptr<T>(EntityManager em, Entity e) where T : unmanaged { var ti = Ti<T>(); Need(&em, e, ti); return (T*)_rw(&em, e, ti, _rwMI); }
+        public static void Set<T>(EntityManager em, Entity e, T v) where T : unmanaged { var ti = Ti<T>(); Need(&em, e, ti); _set(&em, e, ti, &v, sizeof(T), _setMI); }
         public static void Add<T>(EntityManager em, Entity e) where T : unmanaged => Add(em, e, Ti<T>());
         /// <summary>Add with a value (AddComponentData). Never add a state component without its data (0.3 lesson: zeroed data can crash).</summary>
         public static void Add<T>(EntityManager em, Entity e, T v) where T : unmanaged
         {
             var ti = Ti<T>();
-            if (!Has(em, e, ti)) Add(em, e, ti);
-            if (!Info[ti.Value].IsZeroSized) _set(&em, e, ti, &v, sizeof(T), _setMI);
+            if (!Has(em, e, ti)) Add(em, e, ti); // throws for an entity that is gone
+            if (!Info[ti.Value].IsZeroSized) { Need(&em, e, ti); _set(&em, e, ti, &v, sizeof(T), _setMI); }
         }
         public static void Remove<T>(EntityManager em, Entity e) where T : unmanaged => Remove(em, e, Ti<T>());
         public static bool TryGet<T>(EntityManager em, Entity e, out T v) where T : unmanaged
         {
             var ti = Ti<T>();
-            if (Exists(em, e) && Has(em, e, ti)) { v = *(T*)PtrRO(em, e, ti); return true; }
+            if (_has(&em, e, ti, _hasMI) != 0) { v = *(T*)_ro(&em, e, ti, _roMI); return true; }
             v = new T(); return false;
         }
 
         // ------------------------------------------------------------------ dynamic buffers (elements, plus BufResize/BufAdd/BufRemoveAt via the header)
-        public static int BufLen(EntityManager em, Entity e, TypeIndex ti) => _bufLen(&em, e, ti, _bufLenMI);
-        public static void* BufRO(EntityManager em, Entity e, TypeIndex ti) => _bufRo(&em, e, ti, _bufRoMI);
-        public static void* BufRW(EntityManager em, Entity e, TypeIndex ti) => _bufRw(&em, e, ti, _bufRwMI);
+        // 0.4.6 guard: the native buffer calls read the buffer header through the same unchecked lookup
+        public static int BufLen(EntityManager em, Entity e, TypeIndex ti) { Need(&em, e, ti); return _bufLen(&em, e, ti, _bufLenMI); }
+        public static void* BufRO(EntityManager em, Entity e, TypeIndex ti) { Need(&em, e, ti); return _bufRo(&em, e, ti, _bufRoMI); }
+        public static void* BufRW(EntityManager em, Entity e, TypeIndex ti) { Need(&em, e, ti); return _bufRw(&em, e, ti, _bufRwMI); }
         public static int BufLen<T>(EntityManager em, Entity e) where T : unmanaged => BufLen(em, e, Ti<T>());
         /// <summary>Copy of all buffer elements.</summary>
         public static T[] Buf<T>(EntityManager em, Entity e) where T : unmanaged
         {
             var ti = Ti<T>();
-            int n = BufLen(em, e, ti);
+            Need(&em, e, ti);
+            int n = _bufLen(&em, e, ti, _bufLenMI);
             var r = new T[n];
-            if (n > 0) { var p = (T*)BufRO(em, e, ti); for (int i = 0; i < n; i++) r[i] = p[i]; }
+            if (n > 0) { var p = (T*)_bufRo(&em, e, ti, _bufRoMI); for (int i = 0; i < n; i++) r[i] = p[i]; }
             return r;
         }
         /// <summary>Element pointer for in-place writes; index range 0..BufLen-1.</summary>
@@ -278,9 +384,10 @@ namespace DinaoCoop
         /// throws on a mismatch instead of writing somewhere wrong. Valid until the next structural change.</summary>
         static BufferHeaderRaw* BufHeader(EntityManager em, Entity e, TypeIndex ti)
         {
-            int len = BufLen(em, e, ti);
-            var elems = (byte*)BufRW(em, e, ti);                 // also bumps the change version
-            var h = (BufferHeaderRaw*)PtrRW(em, e, ti);
+            Need(&em, e, ti);
+            int len = _bufLen(&em, e, ti, _bufLenMI);
+            var elems = (byte*)_bufRw(&em, e, ti, _bufRwMI);     // also bumps the change version
+            var h = (BufferHeaderRaw*)_rw(&em, e, ti, _rwMI);
             byte* expect = h->Pointer != null ? h->Pointer : (byte*)(h + 1);
             if (h->Length != len || expect != elems || h->Capacity < len)
                 throw new Exception($"Ecs: buffer header check failed for {Name(ti)} (len {h->Length}/{len}, cap {h->Capacity})");
@@ -539,7 +646,7 @@ namespace DinaoCoop
 
         /// <summary>Component data as a boxed interop struct (null for tags).</summary>
         public static object GetBoxed(EntityManager em, Entity e, TypeIndex ti, Type t)
-            => Size(ti) == 0 ? null : Box(t, PtrRO(em, e, ti));
+            => Size(ti) == 0 ? null : Box(t, PtrRO(em, e, ti)); // PtrRO checks
 
         /// <summary>Set component data from a boxed interop struct (bytes outside the interop fields stay as they were).</summary>
         public static void SetBoxed(EntityManager em, Entity e, TypeIndex ti, object v)
@@ -547,10 +654,10 @@ namespace DinaoCoop
             int size = Size(ti);
             if (size == 0 || v == null) return;
             byte* buf = stackalloc byte[size];
-            var cur = (byte*)PtrRO(em, e, ti);
+            var cur = (byte*)PtrRO(em, e, ti); // checks
             for (int i = 0; i < size; i++) buf[i] = cur[i];
             Unbox(v, buf);
-            SetRaw(em, e, ti, buf, size);
+            _set(&em, e, ti, buf, size, _setMI);
         }
 
         static readonly Dictionary<int, Query> _singleQ = new();
