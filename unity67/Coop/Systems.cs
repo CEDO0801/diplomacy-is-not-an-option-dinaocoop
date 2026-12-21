@@ -248,6 +248,7 @@ namespace DinaoCoop
                         GuestPuppetSystem.ResetRequested = true; GuestMirrorSystem.ResetRequested = true; Join.ExpectReload = true;
                         Plugin.Write("host is loading another save");
                         break;
+                    case "puprefresh": HostSnapshotSystem.RefreshPuppet(msg); break;
                     case "ready": Join.GuestLeft = false; HostSnapshotSystem.GuestReady = true; HostSnapshotSystem.ResetTracking = true; HostMirrorSystem.Reset = true; break;
                     default: Plugin.Write($"unknown message type {(string)msg["t"]}"); break;
                 }
