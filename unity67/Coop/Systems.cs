@@ -243,6 +243,7 @@ namespace DinaoCoop
                     case "save": Join.Pending = msg; break;
                     case "winlose": GuestMirrorSystem.WinLose = msg; break;
                     case "hostsave": HostJoinSystem.GuestSaves.Enqueue((string)msg["name"]); break;
+                    case "scopy": SaveCopy.Received(msg); break; // 0.4.7: a part of a save copy (host -> guest)
                     case "hostloading":
                         // the host loads another save: stop showing this world, take the save it sends next
                         GuestPuppetSystem.ResetRequested = true; GuestMirrorSystem.ResetRequested = true; Join.ExpectReload = true;

@@ -159,6 +159,9 @@ namespace DinaoCoop
         public static readonly L HostingStopped = new L("Hosten beendet. Du spielst allein weiter.", "Hosting stopped. You play on alone.");
         public static readonly L HostingAgain = new L("Du hostest wieder. Dein Freund kann beitreten.", "You are hosting again. Your friend can join.");
 
+        // 0.4.7 (save worker): the guest got its own copy of the host's save; {0} = its name in the save list
+        public static readonly L SaveCopied = new L("Spielstand kopiert: {0}", "Save copied: {0}");
+
         // F10 connection list
         public static readonly L You = new L("du", "you");
         public static readonly L YouTag = new L("  (du)", "  (you)");
