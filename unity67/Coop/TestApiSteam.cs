@@ -13,6 +13,7 @@ namespace DinaoCoop
     /// Never starts a real Steam session, never invites, never reads the clipboard. Fake SteamIDs only.
     /// Commands (menu and game world), all "steamsim ...":
     ///   state                       role, link, join page error, pending join, buttons, pumps/runners, transport counters
+    ///   peek                        real dispatcher activity (no simulated session)
     ///   layout                      S3 native layout check (same line StartCoop logs)
     ///   guest &lt;id&gt; [timeout s]      sim on, connect timeout (default 20), CoopMenu.Join(id), join page opened
     ///   code &lt;text&gt;                 CoopMenu.Join(text) as typed (wrong code check), sim on
@@ -61,6 +62,11 @@ namespace DinaoCoop
             switch (op)
             {
                 case "state": return State();
+                case "peek": return Ok(new JObject
+                {
+                    ["installed"] = SteamPeek.Installed, ["calls"] = SteamPeek.Calls, ["callbacks"] = SteamPeek.Callbacks,
+                    ["role"] = Plugin.Role.ToString(), ["version"] = Plugin.Version,
+                });
                 case "layout":
                 {
                     string line = SteamTransport.SelfTest(out bool ok);
