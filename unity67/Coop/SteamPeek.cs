@@ -68,7 +68,7 @@ namespace DinaoCoop
             }
         }
 
-        // Steam 27491647, Windows x64. In g1 Dobby's near allocation for steam_api64 failed,
+        // Steam 27604689, Windows x64. In g1 Dobby's near allocation for steam_api64 failed,
         // then dobby+2b62 wrote through null in Prepare. Do not patch the export. RunFrame
         // inlines the P/Invoke and reads a single aligned pointer in GameAssembly's .data.
         // Fail closed on a different image, name or load/store pair (recheck on game updates).
@@ -77,9 +77,9 @@ namespace DinaoCoop
             var ga = GetModuleHandleW("GameAssembly.dll");
             if (ga == IntPtr.Zero || IntPtr.Size != 8) return IntPtr.Zero;
             var pe = ga + Marshal.ReadInt32(ga, 0x3c);
-            if (Marshal.ReadInt32(pe, 8) != 0x6b248adb || Marshal.ReadInt32(pe, 0x50) != 0x63d9000)
+            if (Marshal.ReadInt32(pe, 8) != 0x6b2a9294 || Marshal.ReadInt32(pe, 0x50) != 0x63d9000)
                 return IntPtr.Zero;
-            const int slot = 0x5b1ffd8, name = 0x4a654b0;
+            const int slot = 0x5b20018, name = 0x4a654b0;
             bool Ref(int at, int opcode, int dest) =>
                 (Marshal.ReadInt32(ga, at) & 0xffffff) == opcode && at + 7 + Marshal.ReadInt32(ga, at + 3) == dest;
             if (!Ref(0x56d6dc, 0x2d8d4c, name) || !Ref(0x56d71e, 0x058b48, slot) || !Ref(0x56d787, 0x058948, slot) ||

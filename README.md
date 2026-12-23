@@ -11,7 +11,7 @@ need their own copy of the game. Please do not send bug reports for a modded gam
 ### What you need
 
 - Windows and the Steam version of the game (app 1272320), full version, no beta branch.
-- **Game build 27491647 only.** The installer checks it. After a game update the mod needs a new version.
+- **Game build 27604689 only.** The installer checks it. After a game update the mod needs a new version.
 - Both players need the same mod version (0.4.4 and 0.4.5 do not play together).
 - The Fog of War DLC is not needed.
 
@@ -64,7 +64,7 @@ For a bug report, keep `BepInEx\dinao_coop.log` and `BepInEx\LogOutput.log` of b
 
 | Folder | Version | Game | Loader |
 |---|---|---|---|
-| `unity67/` | 0.4.5 (current) | build 27491647, Unity 6000.7.0f1, IL2CPP | BepInEx 6 IL2CPP (be.793), patched Il2CppInterop.Runtime |
+| `unity67/` | 0.4.10 (current) | build 27604689, Unity 6000.7.0f1, IL2CPP | BepInEx 6 IL2CPP (be.793), patched Il2CppInterop.Runtime |
 | `mono-0.3/` | 0.3.10 (frozen) | build 26811847, Unity 2021.3, Mono | BepInEx 5.4.21 + HarmonyX |
 
 - `unity67/Coop/`: the mod (`DinaoCoop.dll`).
@@ -75,8 +75,8 @@ For a bug report, keep `BepInEx\dinao_coop.log` and `BepInEx\LogOutput.log` of b
 - `mono-0.3/`: the same parts for the old Mono version.
 - `third_party/Il2CppInterop/`: source changes of the patched `Il2CppInterop.Runtime.dll`.
 
-SHA-256 of `GameAssembly.dll` for build 27491647:
-`02aaec6114a546abed47db985644cd2a3dabfdd5df0a2a2dc98821a2eb1bc4c1`.
+SHA-256 of `GameAssembly.dll` for build 27604689:
+`73c89d0bdfc89863d8e674d12ed6be2488a047d8fcd72aa068e331238a762b0f`.
 
 Not in this repository: game files, generated interop assemblies, BepInEx, saves, logs and the local test
 scripts.

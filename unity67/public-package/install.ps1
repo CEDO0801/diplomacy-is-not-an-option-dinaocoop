@@ -1,4 +1,4 @@
-# DinaoCoop 0.4.9 (Unity 6.7) - install / uninstall
+# DinaoCoop 0.4.10 (Unity 6.7) - install / uninstall
 # Unofficial fan mod for "Diplomacy is Not an Option". Not affiliated with the developers or the publisher of the game.
 #
 # Usage: Installieren.cmd / Deinstallieren.cmd (or Install.cmd / Uninstall.cmd), or
@@ -14,8 +14,8 @@ $ErrorActionPreference = "Stop"
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $files = Join-Path $here "files"
 $tools = Join-Path $here "tools"
-# the game version this package was built for: Steam full version (default branch), build 27491647, Unity 6000.7.0f1
-$expected = "02aaec6114a546abed47db985644cd2a3dabfdd5df0a2a2dc98821a2eb1bc4c1"
+# the game version this package was built for: Steam full version (default branch), build 27604689, Unity 6000.7.0f1
+$expected = "73c89d0bdfc89863d8e674d12ed6be2488a047d8fcd72aa068e331238a762b0f"
 $exeBase = "Diplomacy is Not an Option"
 $exeName = "$exeBase.exe"
 $metaRel = "${exeBase}_Data\il2cpp_data\Metadata\global-metadata.dat"
@@ -235,7 +235,7 @@ if ($Uninstall) {
     # 0.4.8: the folder of the in-game update (downloaded package, helper script)
     $upd = Join-Path $Game "_dinaocoop-update"; if (Test-Path $upd) { Remove-Item -Recurse -Force $upd -ErrorAction SilentlyContinue }
     if (-not (Test-Path $backup)) {
-        Say "Co-op 0.4.9 ist hier nicht installiert (kein Ordner $backupName). Nichts geändert." "Co-op 0.4.9 is not installed here (no folder $backupName). Nothing changed." Yellow
+        Say "Co-op 0.4.10 ist hier nicht installiert (kein Ordner $backupName). Nichts geändert." "Co-op 0.4.10 is not installed here (no folder $backupName). Nothing changed." Yellow
         exit 0
     }
     # 0.4.9: only our files go; other mods (also ones added after the install) stay in BepInEx
@@ -250,7 +250,7 @@ if ($Uninstall) {
         Move-Item -LiteralPath $backup $rest
         Say "$left gesicherte Dateien blieben in $(Split-Path -Leaf $rest) (am selben Platz liegt jetzt eine neuere Datei)." "$left saved files stayed in $(Split-Path -Leaf $rest) (a newer file is now at the same place)." Yellow
     }
-    Say "Co-op 0.4.9 deinstalliert. Das Spiel ist wieder wie vorher; andere Mods sind geblieben." "Co-op 0.4.9 uninstalled. The game is as it was before; other mods have stayed." Green
+    Say "Co-op 0.4.10 deinstalliert. Das Spiel ist wieder wie vorher; andere Mods sind geblieben." "Co-op 0.4.10 uninstalled. The game is as it was before; other mods have stayed." Green
     exit 0
 }
 
@@ -262,7 +262,7 @@ if (-not (Test-Path $ga)) {
 $h = (Get-FileHash -Algorithm SHA256 $ga).Hash.ToLower()
 if ($h -ne $expected -and -not $Force) {
     Say "Die Spielversion passt nicht zu diesem Paket (GameAssembly.dll $h)." "The game version does not match this package (GameAssembly.dll $h)." Red
-    Say "Gebaut für: Steam-Vollversion, Build 27491647. Nach einem Spiel-Update braucht es ein neues Paket." "Built for: Steam full version, build 27491647. After a game update a new package is needed."
+    Say "Gebaut für: Steam-Vollversion, Build 27604689. Nach einem Spiel-Update braucht es ein neues Paket." "Built for: Steam full version, build 27604689. After a game update a new package is needed."
     Say "Nichts wurde geändert." "Nothing was changed."
     exit 4
 }
@@ -297,7 +297,7 @@ function Stop-Failed([string]$DeText, [string]$EnText, [int]$Code) {
     Say "Das Spiel wurde nicht verändert." "The game was not changed."
     exit $Code
 }
-[IO.File]::WriteAllText($log, "DinaoCoop 0.4.9 install log`r`n")
+[IO.File]::WriteAllText($log, "DinaoCoop 0.4.10 install log`r`n")
 
 Say "Schritt 1 von 4: Cpp2IL liest deine Spieldateien (dauert etwa eine Minute) ..." "Step 1 of 4: Cpp2IL reads your game files (takes about a minute) ..."
 $oldEnv = @{ NO_COLOR = $env:NO_COLOR; TEMP = $env:TEMP; TMP = $env:TMP }
@@ -397,7 +397,7 @@ foreach ($r in $pkgFiles) {
 }
 Move-Item $out (Join-Path $Game "BepInEx\interop")
 Copy-Item -Force $log (Join-Path $Game "BepInEx\DinaoCoop-install.log")
-$ml = @("# DinaoCoop 0.4.9: the files of the co-op mod in this game folder. install.ps1 reads this list on update and uninstall.",
+$ml = @("# DinaoCoop 0.4.10: the files of the co-op mod in this game folder. install.ps1 reads this list on update and uninstall.",
     "# D = folder of the mod loader (ours as a whole), F = file, N = folder created by the install (removed when empty)")
 $ml += @($ownDirs | ForEach-Object { "D $_" })
 $ml += @($pkgSingle + @("BepInEx\DinaoCoop-install.log", $manifestRel) | ForEach-Object { "F $_" })
@@ -405,6 +405,6 @@ $ml += @(@($oldN) + $created | Sort-Object -Unique | ForEach-Object { "N $_" })
 [IO.File]::WriteAllLines((Join-Path $Game $manifestRel), [string[]]$ml)
 Remove-Item -Recurse -Force $work
 $old = Join-Path $Game "DinaoCoop-install-fehler.log"; if (Test-Path $old) { Remove-Item -Force $old }
-Say "Co-op 0.4.9 installiert. Andere Mods in BepInEx wurden nicht verändert." "Co-op 0.4.9 installed. Other mods in BepInEx were not changed." Green
+Say "Co-op 0.4.10 installiert. Andere Mods in BepInEx wurden nicht verändert." "Co-op 0.4.10 installed. Other mods in BepInEx were not changed." Green
 Say "Deinstallieren: Deinstallieren.cmd (stellt den alten Stand aus $backupName wieder her)." "Uninstall: Uninstall.cmd (restores the previous state from $backupName)."
 exit 0

@@ -23,7 +23,7 @@ namespace DinaoCoop
     ///      waits for this process to end, then runs the package's own install.ps1 in a visible window and writes
     ///      BepInEx\DinaoCoop-update-result.txt. The next game start shows the result. The helper starts right after
     ///      the check, so it also runs when the game crashes.
-    ///   4. Game build: the mod knows the game version it was tested on (GameAssembly.dll SHA-256 of Steam build 27491647,
+    ///   4. Game build: the mod knows the game version it was tested on (GameAssembly.dll SHA-256 of Steam build 27604689,
     ///      the same check as install.ps1) and Steam's build id. A different GameAssembly.dll (or, when it cannot be read,
     ///      another Steam build id) shows a warning at the top of the co-op page.
     /// Background threads touch no Unity/IL2CPP object: they only set the fields below and queue log lines; Tick (main
@@ -36,8 +36,8 @@ namespace DinaoCoop
         public const string ReleasesPage = "https://github.com/" + Repo + "/releases";
         private const string DownloadPrefix = "https://github.com/" + Repo + "/releases/download/";
         /// <summary>The game version this mod was built and tested for (install.ps1 checks the same hash).</summary>
-        public const int TestedBuild = 27491647;
-        public const string TestedGameAssembly = "02aaec6114a546abed47db985644cd2a3dabfdd5df0a2a2dc98821a2eb1bc4c1";
+        public const int TestedBuild = 27604689;
+        public const string TestedGameAssembly = "73c89d0bdfc89863d8e674d12ed6be2488a047d8fcd72aa068e331238a762b0f";
         internal const string FolderName = "_dinaocoop-update";
         internal const string ResultName = "DinaoCoop-update-result.txt";
         internal const string HelperName = "run-update.ps1";

@@ -1,4 +1,4 @@
-DinaoCoop 0.4.9 - Koop-Mod für Diplomacy is Not an Option
+DinaoCoop 0.4.10 - Koop-Mod für Diplomacy is Not an Option
 (English: README.txt)
 
 Zwei Spieler spielen dieselbe Partie in derselben Burg.
@@ -9,8 +9,8 @@ Beide Spieler brauchen das Spiel auf Steam. Das Paket enthält keine Spieldateie
 
 Voraussetzungen
 ---------------
-- Steam-Vollversion, Spiel-Build 27491647, ohne Beta. Der Installer prüft das.
-- Beide Spieler brauchen Mod-Version 0.4.9.
+- Steam-Vollversion, Spiel-Build 27604689, ohne Beta. Der Installer prüft das.
+- Beide Spieler brauchen Mod-Version 0.4.10.
 - .NET Framework 4.7.2 oder neuer (in Windows 10 und 11 enthalten).
 
 
@@ -25,7 +25,7 @@ Installation
    Spielstände bleiben unberührt.
    Findet er das Spiel nicht:
      powershell -ExecutionPolicy Bypass -File install.ps1 -Game "<Spielordner>"
-4. Spiel über Steam starten. Im Hauptmenü steht rechts "CO-OP" und 0.4.9.
+4. Spiel über Steam starten. Im Hauptmenü steht rechts "CO-OP" und 0.4.10.
 
 Log des Installers: BepInEx\DinaoCoop-install.log im Spielordner.
 
